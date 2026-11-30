@@ -31,7 +31,7 @@ namespace PhysicsReversi.Editor
         static TMP_FontAsset font, titleFont;
         static Material plain, fine, outlined, heavy, titleHeavy;
         // The game's name on the title (2026-11-30, a working name).
-        const string GameName = "物理オセロ（仮）";
+        const string GameName = "物理オセロ(仮)";
         static Color Plum => Palette.Outline;
         static Color Milk => Palette.StoneWhite;
         static Color Ink => Palette.StoneBlack;
@@ -114,7 +114,7 @@ namespace PhysicsReversi.Editor
         }
 
         // The title (UI.md, proposal A of 2026-11-30): the game's name large over the middle of the
-        // board, the scene behind it blurred. The countdown's pins and rule line show with it; the
+        // board, the scene behind it blurred. The countdown's pins show with it (not its rule line); the
         // controls stay in their corners; "Press F H or A to start" blinks at the bottom.
         static void BuildTitle(Transform parent, MatchHud hud, Scene scene)
         {
@@ -205,7 +205,7 @@ namespace PhysicsReversi.Editor
             var number = Text(group, "Number", "3", 150, Milk, heavy, TextAlignmentOptions.Center);
             number.rectTransform.anchoredPosition = new Vector2(0, 29); number.rectTransform.sizeDelta = new Vector2(600, 200);
             var intro = Node(group, "Intro", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-            Label(intro, "Rule", "Most stones of your color in 3 minutes wins", 22, Milk, Plum, new Vector2(0, -79), new Vector2(.5f, .5f));
+            hud.countdownRule = Label(intro, "Rule", "Most stones of your color in 3 minutes wins", 22, Milk, Plum, new Vector2(0, -79), new Vector2(.5f, .5f)).gameObject;
             hud.pins = new RectTransform[2];
             for (int i = 0; i < 2; i++)
             {
