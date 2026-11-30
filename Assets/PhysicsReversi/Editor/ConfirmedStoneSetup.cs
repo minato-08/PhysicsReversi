@@ -49,6 +49,8 @@ namespace PhysicsReversi.Editor
             if (hints == null) hints = Undo.AddComponent<OpenCellHints>(recognition.gameObject);
             Undo.RecordObject(hints, "Wire open cell hints");
             hints.recognition = recognition;
+            // A faintly glowing white fill over the whole cell (2026-11-30).
+            hints.colour = Color.white; hints.glow = 1.5f; hints.alpha = .25f; hints.dimmest = .4f; hints.blinksPerSecond = 2.5f;
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");

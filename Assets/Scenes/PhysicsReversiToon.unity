@@ -4224,8 +4224,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsReversi.Walk.OpenCellHints
   recognition: {fileID: 266304605}
   players: []
-  alpha: 0.6
-  dimmest: 0.3
+  colour: {r: 1, g: 1, b: 1, a: 1}
+  glow: 1.5
+  alpha: 0.25
+  dimmest: 0.4
   blinksPerSecond: 2.5
 --- !u!1001 &271095396
 PrefabInstance:

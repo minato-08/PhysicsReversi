@@ -3,8 +3,9 @@ using UnityEngine;
 namespace PhysicsReversi.Walk
 {
     // Trial (2026-11-30), with WalkBoardRecognition.requireRivalNeighbor. Display only: changes nothing.
-    // While a player holds a stone, the cell under it blinks yellow (Palette.Accent) when the stone
-    // could be confirmed there. Nothing is shown on the rest of the board: marking every open cell,
+    // While a player holds a stone, the whole cell under it blinks a faintly glowing white when the
+    // stone could be confirmed there. The white is brighter than white, so the camera's bloom
+    // (threshold 1.1, ART.md) lets it bleed a little. Nothing is shown on the rest of the board: marking every open cell,
     // in either player's colour, was too much to read (tried and dropped the same day).
     // The fill is made at run time on the cell's recognition mark, with the mark's material.
     public sealed class OpenCellHints : MonoBehaviour
@@ -12,14 +13,17 @@ namespace PhysicsReversi.Walk
         public WalkBoardRecognition recognition;
         [Tooltip("Found in the scene when empty.")]
         public WalkPlayer[] players;
+        public Color colour = Color.white;
+        [Tooltip("How many times brighter than Colour the fill is drawn. Above about 1.5 the bloom starts to catch it.")]
+        [Min(1)] public float glow = 1.5f;
         [Tooltip("Opacity of the fill at the brightest point of a blink.")]
-        [Range(0, 1)] public float alpha = .6f;
+        [Range(0, 1)] public float alpha = .25f;
         [Tooltip("Opacity at the dimmest point, as a share of Alpha.")]
-        [Range(0, 1)] public float dimmest = .3f;
+        [Range(0, 1)] public float dimmest = .4f;
         [Tooltip("Blinks per second. 0 for steady.")]
         [Min(0)] public float blinksPerSecond = 2.5f;
-        // The recognition mark's outer half-size (WalkRecognitionSetup.BuildCorners), in the mark's own space.
-        const float Reach = 1.72f;
+        // Half a cell, in the recognition mark's own space (unscaled, the cell being 4 wide).
+        const float Reach = 2f;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         Renderer[] landing;
         MaterialPropertyBlock look;
@@ -52,8 +56,8 @@ namespace PhysicsReversi.Walk
             var board = recognition.Snapshot;
             // Eased between the dimmest and the brightest, so it pulses rather than flickers.
             float wave = blinksPerSecond > 0 ? .5f + .5f * Mathf.Cos(Time.time * blinksPerSecond * 2 * Mathf.PI) : 1;
-            var colour = Palette.Accent; colour.a = alpha * Mathf.Lerp(dimmest, 1, wave);
-            look.SetColor(BaseColor, colour);
+            var shown = colour * glow; shown.a = alpha * Mathf.Lerp(dimmest, 1, wave);
+            look.SetColor(BaseColor, shown);
             for (int i = 0; i < players.Length; i++)
             {
                 var player = players[i];
@@ -84,7 +88,7 @@ namespace PhysicsReversi.Walk
             return x < 0 || x > 7 || z < 0 || z > 7 ? -1 : z * 8 + x;
         }
 
-        // A square as large as the recognition mark, double-sided like it.
+        // A square as large as the cell, double-sided like the recognition mark.
         static Mesh Fill()
         {
             var vertices = new[] { new Vector3(-Reach, 0, -Reach), new Vector3(Reach, 0, -Reach), new Vector3(Reach, 0, Reach), new Vector3(-Reach, 0, Reach) };
