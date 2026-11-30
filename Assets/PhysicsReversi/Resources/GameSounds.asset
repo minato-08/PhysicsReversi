@@ -19,7 +19,7 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 1f4e9f727ee0b4d00bfbe21793ca7bd3, type: 3}
   - name: flip
-    volume: 0.8
+    volume: 0.6
     sameAs: 
     clips:
     - {fileID: 8300000, guid: 6ece1058f755c4bb9b9355a682edfd75, type: 3}

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace PhysicsReversi.Walk
@@ -16,6 +17,20 @@ namespace PhysicsReversi.Walk
         [Tooltip("The players, for the name pins over their heads during the countdown.")]
         public LocalWalkInput input;
         public Camera view;
+
+        [Header("Title")]
+        [Tooltip("The game's name, shown with the countdown's pins and rule while the match waits on its title.")]
+        public GameObject title;
+        [Tooltip("Press ... to start: blinks.")]
+        public CanvasGroup titleHint;
+        public float hintBlinksPerSecond = .9f;
+        [Range(0, 1)] public float hintDimmest = .25f;
+        [Tooltip("Blurs the scene behind the title (its weight goes 1 on the title, 0 after).")]
+        public Volume titleBlur;
+        [Tooltip("Seconds for the blur to clear once the countdown starts.")]
+        public float blurClearSeconds = .35f;
+        [Tooltip("Hidden on the title: the score bar with the timer.")]
+        public GameObject scoreBar;
 
         [Header("Score bar")]
         [Tooltip("The black part of the bar. Its right edge is set to black's share of the stones.")]
@@ -96,6 +111,7 @@ namespace PhysicsReversi.Walk
             var phase = match.Current;
             bool entered = phase != lastPhase; lastPhase = phase;
 
+            UpdateTitle(phase);
             UpdateCounts();
             UpdateTimer(phase);
             UpdateCountdown(phase);
@@ -103,6 +119,24 @@ namespace PhysicsReversi.Walk
             SetActive(result, phase == WalkMatch.Phase.Finished);
             if (phase == WalkMatch.Phase.Finished) UpdateResult(entered);
             Animate();
+        }
+
+        void UpdateTitle(WalkMatch.Phase phase)
+        {
+            bool titling = phase == WalkMatch.Phase.Title;
+            SetActive(title, titling);
+            SetActive(scoreBar, !titling);
+            if (titling && titleHint != null)
+            {
+                float wave = .5f + .5f * Mathf.Cos(Time.unscaledTime * hintBlinksPerSecond * 2 * Mathf.PI);
+                titleHint.alpha = Mathf.Lerp(hintDimmest, 1, wave);
+            }
+            if (titleBlur != null)
+            {
+                float target = titling ? 1 : 0;
+                titleBlur.weight = blurClearSeconds <= 0 ? target : Mathf.MoveTowards(titleBlur.weight, target, Time.deltaTime / blurClearSeconds);
+                titleBlur.enabled = titleBlur.weight > 0;
+            }
         }
 
         void UpdateCounts()
@@ -161,8 +195,12 @@ namespace PhysicsReversi.Walk
         {
             bool counting = phase == WalkMatch.Phase.Countdown;
             bool go = phase == WalkMatch.Phase.Playing && match.PhaseTime < goSeconds;
-            SetActive(countdown, counting || go);
-            SetActive(countdownIntro, counting);
+            // The title shows the countdown's pins and rule, without a number.
+            bool titling = phase == WalkMatch.Phase.Title;
+            SetActive(countdown, counting || go || titling);
+            SetActive(countdownIntro, counting || titling);
+            if (countdownNumber != null) SetActive(countdownNumber.gameObject, !titling);
+            if (titling) { PlacePins(); lastCountdown = null; return; }
             if (!counting && !go) { lastCountdown = null; return; }
             string value = counting ? Mathf.CeilToInt(match.countdownSeconds - match.PhaseTime).ToString() : "GO!";
             if (value != lastCountdown && countdownNumber != null)

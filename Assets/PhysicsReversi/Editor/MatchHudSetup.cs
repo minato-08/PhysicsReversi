@@ -4,6 +4,8 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
@@ -26,8 +28,10 @@ namespace PhysicsReversi.Editor
         const float SpriteCorner = 48;
 
         static Sprite roundBox, circle, triangle;
-        static TMP_FontAsset font;
-        static Material plain, fine, outlined, heavy;
+        static TMP_FontAsset font, titleFont;
+        static Material plain, fine, outlined, heavy, titleHeavy;
+        // The game's name on the title (2026-11-30, a working name).
+        const string GameName = "物理オセロ（仮）";
         static Color Plum => Palette.Outline;
         static Color Milk => Palette.StoneWhite;
         static Color Ink => Palette.StoneBlack;
@@ -58,6 +62,8 @@ namespace PhysicsReversi.Editor
             hud.stacker = AddStacker(scene, match, recognition, input.view);
 
             BuildScoreBar(root.transform, hud);
+            BuildTitle(root.transform, hud, scene);
+            Undo.RecordObject(match, "Show the title"); match.showTitle = true;
             BuildControls(root.transform, true);
             BuildControls(root.transform, false);
             BuildCountdown(root.transform, hud);
@@ -104,6 +110,64 @@ namespace PhysicsReversi.Editor
             var time = Text(back, "Time", "3:00", 26, Plum, plain, TextAlignmentOptions.Center);
             Stretch(time.rectTransform, 0, 1);
             hud.timer = timer; hud.timerBack = back.GetComponent<Image>(); hud.timerText = time;
+            hud.scoreBar = group.gameObject;
+        }
+
+        // The title (UI.md, proposal A of 2026-11-30): the game's name large over the middle of the
+        // board, the scene behind it blurred. The countdown's pins and rule line show with it; the
+        // controls stay in their corners; "Press F H or A to start" blinks at the bottom.
+        static void BuildTitle(Transform parent, MatchHud hud, Scene scene)
+        {
+            var group = Node(parent, "Title", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+            Stretch(group, 0, 0);
+            var name = Text(group, "Name", GameName, 136, Milk, titleHeavy, TextAlignmentOptions.Center);
+            name.font = titleFont;
+            name.rectTransform.anchoredPosition = new Vector2(0, 37); name.rectTransform.sizeDelta = new Vector2(1240, 170);
+
+            var hint = Node(group, "Start", new Vector2(.5f, 0), Vector2.zero, Vector2.zero);
+            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 30);
+            // Built from the same keys as the controls, then enlarged: it is the one thing to do here.
+            hint.localScale = Vector3.one * 1.7f;
+            var line = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
+            line.spacing = 6; line.childAlignment = TextAnchor.MiddleCenter;
+            line.childControlWidth = line.childControlHeight = true; line.childForceExpandWidth = line.childForceExpandHeight = false;
+            Fit(hint.gameObject);
+            Word(hint, "Press"); Key(hint, "F"); Key(hint, "H"); Word(hint, "or"); Pad(hint); Word(hint, "to start");
+            hud.titleHint = hint.gameObject.AddComponent<CanvasGroup>();
+
+            hud.title = group.gameObject; group.gameObject.SetActive(false);
+            hud.titleBlur = BuildTitleBlur(scene);
+        }
+
+        // A global volume over the toon look, with a strong depth of field focused just in front of
+        // the camera, so the whole table goes soft. The HUD fades its weight.
+        static Volume BuildTitleBlur(Scene scene)
+        {
+            const string name = "Title Blur";
+            string path = UiDir + "TitleBlur.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null) { profile = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(profile, path); }
+            if (!profile.TryGet(out DepthOfField focus))
+            {
+                focus = profile.Add<DepthOfField>(true);
+                focus.name = "DepthOfField"; focus.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                AssetDatabase.AddObjectToAsset(focus, profile);
+            }
+            focus.active = true;
+            focus.mode.Override(DepthOfFieldMode.Bokeh);
+            focus.focusDistance.Override(.1f); focus.aperture.Override(1f); focus.focalLength.Override(300f);
+            EditorUtility.SetDirty(profile);
+
+            GameObject obj = null;
+            foreach (var root in scene.GetRootGameObjects()) if (root.name == name) obj = root;
+            if (obj == null)
+            {
+                obj = new GameObject(name, typeof(Volume)); SceneManager.MoveGameObjectToScene(obj, scene);
+                Undo.RegisterCreatedObjectUndo(obj, "Title blur");
+            }
+            var volume = obj.GetComponent<Volume>();
+            volume.isGlobal = true; volume.priority = 100; volume.sharedProfile = profile; volume.weight = 0; volume.enabled = false;
+            return volume;
         }
 
         // The controls stay on screen for the whole match (UI.md), mirrored about the middle of the
@@ -190,7 +254,9 @@ namespace PhysicsReversi.Editor
             Sized(Chip(score, "White Chip", Vector2.zero, 40, Milk), 40, 40);
 
             var hint = Node(group, "Play Again", new Vector2(.5f, 0), Vector2.zero, Vector2.zero);
-            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 24);
+            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 30);
+            // Built from the same keys as the controls, then enlarged: it is the one thing to do here.
+            hint.localScale = Vector3.one * 1.7f;
             var line = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
             line.spacing = 6; line.childAlignment = TextAnchor.MiddleCenter;
             line.childControlWidth = line.childControlHeight = true; line.childForceExpandWidth = line.childForceExpandHeight = false;
@@ -392,6 +458,27 @@ namespace PhysicsReversi.Editor
             // Pointing down: the tip at the bottom middle.
             triangle = MakeSprite("Triangle", 64, (x, y) => y >= 2 && Mathf.Abs(x - 32) <= (y - 2) * 30f / 60f, 0);
             MakeFont();
+            MakeTitleFont();
+        }
+
+        // M PLUS Rounded 1c Black (OFL) for the Japanese name: only its characters are drawn.
+        static void MakeTitleFont()
+        {
+            string path = FontDir + "MPLUSRounded1c SDF.asset";
+            titleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (titleFont == null)
+            {
+                var source = AssetDatabase.LoadAssetAtPath<Font>(FontDir + "MPLUSRounded1c-Black.ttf");
+                titleFont = TMP_FontAsset.CreateFontAsset(source, 64, 16, GlyphRenderMode.SDFAA, 512, 512, AtlasPopulationMode.Dynamic, true);
+                titleFont.name = "MPLUSRounded1c SDF";
+                AssetDatabase.CreateAsset(titleFont, path);
+                titleFont.atlasTextures[0].name = "MPLUSRounded1c SDF Atlas"; AssetDatabase.AddObjectToAsset(titleFont.atlasTextures[0], titleFont);
+                titleFont.material.name = "MPLUSRounded1c SDF Material"; AssetDatabase.AddObjectToAsset(titleFont.material, titleFont);
+            }
+            titleFont.TryAddCharacters(GameName, out string missing);
+            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("M PLUS Rounded 1c lacks: " + missing);
+            EditorUtility.SetDirty(titleFont); AssetDatabase.SaveAssets();
+            titleHeavy = Preset(titleFont, "MPLUSRounded1c Heavy Outline", .11f);
         }
 
         static bool RoundBox(float x, float y, float half, float radius)
@@ -449,16 +536,16 @@ namespace PhysicsReversi.Editor
             // 1280x720), so one width per band of sizes gives the mock-ups' strokes: about 2-3 px on
             // small words, 3 px on the counts, 6-7 px on the big titles.
             plain = font.material;
-            fine = Preset("Fredoka Fine Outline", .28f);       // 15-24 pt: the controls, short notes
-            outlined = Preset("Fredoka Outlined", .18f);       // 26-64 pt: the counts, gains, result title
-            heavy = Preset("Fredoka Heavy Outline", .11f);     // 72-150 pt: the countdown, TIME UP, result numbers
+            fine = Preset(font, "Fredoka Fine Outline", .28f);       // 15-24 pt: the controls, short notes
+            outlined = Preset(font, "Fredoka Outlined", .18f);       // 26-64 pt: the counts, gains, result title
+            heavy = Preset(font, "Fredoka Heavy Outline", .11f);     // 72-150 pt: the countdown, TIME UP, result numbers
         }
 
-        static Material Preset(string name, float width)
+        static Material Preset(TMP_FontAsset of, string name, float width)
         {
             string path = FontDir + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null) { material = new Material(font.material) { name = name }; AssetDatabase.CreateAsset(material, path); }
+            if (material == null) { material = new Material(of.material) { name = name }; AssetDatabase.CreateAsset(material, path); }
             // The font's own material uses the mobile shader, which draws no outline unless told to;
             // the full one always does.
             material.shader = Shader.Find("TextMeshPro/Distance Field");
