@@ -189,7 +189,7 @@ namespace PhysicsReversi.Editor
             var group = Node(parent, black ? "Controls Black" : "Controls White", new Vector2(black ? 0 : 1, 0), new Vector2(black ? 26 : -26, 16), Vector2.zero);
             group.pivot = new Vector2(black ? 0 : 1, 0);
             var column = group.gameObject.AddComponent<VerticalLayoutGroup>();
-            column.spacing = 5; column.childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
+            column.spacing = 10; column.childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
             column.childControlWidth = column.childControlHeight = true; column.childForceExpandWidth = column.childForceExpandHeight = false;
             Fit(group.gameObject);
 
@@ -209,6 +209,11 @@ namespace PhysicsReversi.Editor
                 Cluster(first, move);
                 Word(second, "Grab · Tap to place · Hold to throw"); GrabKeys(second, grab, false);
             }
+            // The stick and the words stand on the bottom row of the movement keys, not in the
+            // middle of the two rows: each is a key tall, and the row lines its parts up at the bottom.
+            first.GetComponent<HorizontalLayoutGroup>().childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
+            foreach (Transform part in first)
+                if (part.GetComponent<TMP_Text>() != null) part.gameObject.AddComponent<LayoutElement>().minHeight = KeySize;
         }
 
         static void BuildCountdown(Transform parent, Transform behind, MatchHud hud)
