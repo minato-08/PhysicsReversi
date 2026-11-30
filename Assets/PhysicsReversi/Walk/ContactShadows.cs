@@ -24,6 +24,8 @@ namespace PhysicsReversi.Walk
         [Range(0, 1)] public float amount = .7f;
         [Tooltip("How much of the shadow's radius the edge fades over. The fade starts at the sharp edge's place and reaches outward. 0 is a sharp edge.")]
         [Range(0, .8f)] public float softness = .3f;
+        [Tooltip("Edge softness of a stone's shadow at Fade Height; it grows from Softness as the stone rises.")]
+        [Range(0, .9f)] public float liftedSoftness = .8f;
         [Tooltip("Decor standing up from the table (the board frame). The shadow boxes reach up to its top, and a stone resting on it measures its height from there.")]
         public Bounds[] raised = new Bounds[0];
         [Header("Held stones")]
@@ -112,7 +114,8 @@ namespace PhysicsReversi.Walk
                 float along = Mathf.Max(across * Mathf.Abs(up.y), halfThickness * 1.6f);
                 // The middle of the stone's height decides where the middle of its shadow falls.
                 float middle = Mathf.Max(0, height) + halfThickness * Mathf.Abs(up.y);
-                Place(i, new Vector3(p.x, 0, p.z) + slide * middle, turn, across, along, amount * (1 - lift));
+                // The higher the stone, the softer its shadow, like the sun's own (ToonShadows.hlsl).
+                Place(i, new Vector3(p.x, 0, p.z) + slide * middle, turn, across, along, amount * (1 - lift), Mathf.Lerp(softness, liftedSoftness, lift));
             }
 
             for (int f = 0; f < figures.Length; f++)

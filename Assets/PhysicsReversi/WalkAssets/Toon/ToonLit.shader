@@ -94,6 +94,7 @@ Shader "PhysicsReversi/ToonLit"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ToonShadows.hlsl"
 
             struct Attributes
             {
@@ -171,8 +172,11 @@ Shader "PhysicsReversi/ToonLit"
                 Light mainLight = GetMainLight(shadowCoord);
 
                 half ndotl = saturate(dot(n, mainLight.direction));
-                half light = ndotl * mainLight.shadowAttenuation * mainLight.distanceAttenuation;
-                half q = ToonBands(light);
+                // The cast shadow is laid over the bands rather than banded with them, so its
+                // softness (wider the farther it falls, ToonShadows.hlsl) survives.
+                half shadow = ndotl > 0.0h ? ToonShadow(input.positionWS, mainLight.direction) : 1.0h;
+                half light = ndotl * mainLight.distanceAttenuation;
+                half q = ToonBands(light) * shadow;
 
                 // Shadow band is base * tint, never black.
                 half3 color = albedo.rgb * lerp(_ShadowTint.rgb, half3(1, 1, 1), q) * mainLight.color;
@@ -192,7 +196,7 @@ Shader "PhysicsReversi/ToonLit"
                 half aa = max(fwidth(nh), 0.002h);
                 half glint = smoothstep(edge - aa, edge + aa, nh);
                 glint *= 1.0h - smoothstep(0.996h, 0.9995h, abs(n.y));
-                glint *= _HighlightColor.a * mainLight.shadowAttenuation;
+                glint *= _HighlightColor.a * shadow;
                 color = lerp(color, _HighlightColor.rgb, glint);
 
                 // The loose overlay, on the flat caps only: plain, diagonal stripes or dots, laid in

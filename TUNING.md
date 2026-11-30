@@ -174,6 +174,7 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Open Cell Hints: Blinks Per Second | 1秒あたりの点滅の回数。0で点滅しない | 回 | 2.5 | 2.5 |
 | Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。離した瞬間に普通の影へ切り替わって跳ぶので、使わない | — | オフ | オフ |
 | Contact Shadows: Held Amount / Held Softness / Held Scale | Held Straight Downがオンのときだけ使う、持っている石の影の濃さ、縁のぼかし、大きさ | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
+| Contact Shadows: Lifted Softness | 持ち上がった石の影の縁のぼかし。石が高くなるほど、Softnessからこの値へ近づく | 0〜0.9 | 0.8 | 0.8 |
 | Contact Shadows: Figures Cast Shadows | オンにすると、人形が体の形どおりの本物の影を落とす。本物の影は足元で消えるので、足の下の接地影（Figure Size、Figure Amount）がつなぐ | — | オン | オン |
 | Landing Rings: Color / Dashes / Dash Fill / Width / Lift | 持っている石の真下に出す点線の円の色、点の数、1つの区切りのうち描く割合、線の太さ（ワールド単位）、盤からの高さ。円の大きさは石と同じ | — | 白 / 18 / 0.55 / 0.12 / 0.02 | 白 / 18 / 0.55 / 0.12 / 0.02 |
 
@@ -348,3 +349,5 @@ Unityの部品やアセットで決まる値です。物理の結果に大きく
 | カメラ | `Main Camera`の位置、向き、Field of View | 専用のスクリプトはない |
 
 Character Controllerと石のRigidbodyは、まだ1人ずつ、1個ずつ値を持っています。2人で同じ値にすることを忘れないでください。
+
+本物の影（太陽のシャドウマップ）のぼけ方は、`WalkAssets/Toon/ToonShadows.hlsl`の定数で決まる。影をつくる物から遠いほどぼける（2026-11-30）。`TOON_SHADOW_SPREAD`（距離1あたりのぼけの半径、0.09）、`TOON_SHADOW_MIN`／`MAX`（ぼけの半径の最小と最大、0.02と1.0）、`TOON_SHADOW_SEARCH`（影をつくる物を探す範囲、0.7）。接地影（`GroundShadow`）は、本物の影がすでにかかっている所では暗くしない。
