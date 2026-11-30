@@ -90,7 +90,12 @@ namespace PhysicsReversi.Editor
             // Stones are scaled unevenly (wide and thin), so the bevel is sized in world units
             // and converted to local ones here. Scene stones take their scale from this prefab.
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/PhysicsReversi/WalkAssets/Stone.prefab");
-            Vector3 scale = prefab != null ? prefab.transform.localScale : new Vector3(2.6f, .18f, 2.6f);
+            Fill(mesh, bevelRadius, bevelSteps, prefab != null ? prefab.transform.localScale : new Vector3(2.6f, .18f, 2.6f));
+        }
+
+        // For stones scaled differently from the prefab (the toon scene's own thickness).
+        public static void Fill(Mesh mesh, float bevelRadius, int bevelSteps, Vector3 scale)
+        {
             var vertices = new List<Vector3>(); var normals = new List<Vector3>();
             var black = new List<int>(); var white = new List<int>();
             Half(vertices, normals, black, 1, scale, bevelRadius, bevelSteps);

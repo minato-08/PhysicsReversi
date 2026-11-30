@@ -124,7 +124,7 @@ namespace PhysicsReversi.Editor
         // so the room sits behind the table like a photo of a toy (the table itself stays sharp).
         // A lower bloom threshold and split toning were tried on 2026-11-25: the cream table
         // glowed and the black stones turned purple, so both were dropped.
-        public const float PostExposure = .3f, VignetteIntensity = .18f;
+        public const float PostExposure = .3f, VignetteIntensity = .18f, Saturation = 20f;
 
         // Rewrites only the post-processing profile, without the rest of Apply Toon Look (which would
         // turn the sun's shadows back on). Open the toon scene first.
@@ -152,11 +152,14 @@ namespace PhysicsReversi.Editor
             // A little exposure brings the lit table back to the palette; the vignette only frames now.
             var vignette = Get<Vignette>(profile); vignette.intensity.Override(VignetteIntensity); vignette.smoothness.Override(.45f);
             vignette.color.Override(Palette.Outline);
-            var adjust = Get<ColorAdjustments>(profile); adjust.saturation.Override(14f); adjust.contrast.Override(12f);
+            // Saturation 14 -> 20 on 2026-12-01 with the miniature look: painted models read as small.
+            var adjust = Get<ColorAdjustments>(profile); adjust.saturation.Override(Saturation); adjust.contrast.Override(12f);
             adjust.postExposure.Override(PostExposure);
             if (profile.TryGet(out SplitToning split)) { profile.Remove<SplitToning>(); Object.DestroyImmediate(split, true); }
+            // Off since 2026-12-01: the miniature look (MiniatureLens and MiniatureBlurFeature) blurs the far
+            // room too, along with the near side and the floor under the table. Values kept for going back.
             var focus = Get<DepthOfField>(profile);
-            focus.mode.Override(DepthOfFieldMode.Gaussian);
+            focus.mode.Override(DepthOfFieldMode.Off);
             focus.gaussianStart.Override(84f); focus.gaussianEnd.Override(135f); focus.gaussianMaxRadius.Override(1.2f);
             focus.highQualitySampling.Override(true);
             EditorUtility.SetDirty(profile);
