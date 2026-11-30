@@ -28,7 +28,7 @@ namespace PhysicsReversi.Walk
         [Tooltip("Blurs the scene behind the title (its weight goes 1 on the title, 0 after).")]
         public Volume titleBlur;
         [Tooltip("Seconds for the blur to clear once the countdown starts.")]
-        public float blurClearSeconds = .35f;
+        public float blurClearSeconds = .12f;
         [Tooltip("The match's own UI (the controls): drawn by the camera while the title blur is on, so it goes soft with the scene; over the screen otherwise.")]
         public Canvas behindBlur;
         [Tooltip("Hidden on the title: the score bar with the timer.")]
@@ -145,7 +145,7 @@ namespace PhysicsReversi.Walk
             // the camera is blurred with the scene (and toned like it, so only while the blur is on).
             if (behindBlur != null && view != null)
             {
-                bool blurred = titleBlur != null && titleBlur.weight > 0;
+                bool blurred = titling && titleBlur != null;
                 var mode = blurred ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
                 if (behindBlur.renderMode != mode)
                 {

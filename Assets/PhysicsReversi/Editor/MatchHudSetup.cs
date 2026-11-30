@@ -148,7 +148,7 @@ namespace PhysicsReversi.Editor
             hud.titleHint = hint.gameObject.AddComponent<CanvasGroup>();
 
             hud.title = group.gameObject; group.gameObject.SetActive(false);
-            hud.titleBlur = BuildTitleBlur(scene);
+            hud.titleBlur = BuildTitleBlur(scene); hud.blurClearSeconds = .12f;
         }
 
         // A global volume over the toon look, with a strong depth of field focused just in front of
