@@ -4,6 +4,8 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
@@ -22,12 +24,16 @@ namespace PhysicsReversi.Editor
         const string UiDir = "Assets/PhysicsReversi/WalkAssets/UI/";
         const string FontDir = "Assets/PhysicsReversi/Fonts/";
         const string RootName = "Toon HUD";
+        // The controls, on a canvas of their own that the title's blur can reach.
+        const string BehindName = "Toon HUD Behind Blur";
         // The rounded-box sprite's corner radius in pixels; Image.pixelsPerUnitMultiplier scales it.
         const float SpriteCorner = 48;
 
         static Sprite roundBox, circle, triangle;
-        static TMP_FontAsset font;
-        static Material plain, fine, outlined, heavy;
+        static TMP_FontAsset font, titleFont;
+        static Material plain, fine, outlined, heavy, titleHeavy;
+        // The game's name on the title (2026-11-30, a working name).
+        const string GameName = "物理オセロ(仮)";
         static Color Plum => Palette.Outline;
         static Color Milk => Palette.StoneWhite;
         static Color Ink => Palette.StoneBlack;
@@ -44,8 +50,11 @@ namespace PhysicsReversi.Editor
 
             MakeAssets();
             RetireOldHud(scene, match);
-            var old = GameObject.Find(RootName);
-            if (old != null) Undo.DestroyObjectImmediate(old);
+            foreach (var oldName in new[] { RootName, BehindName })
+            {
+                var old = GameObject.Find(oldName);
+                if (old != null) Undo.DestroyObjectImmediate(old);
+            }
 
             var root = new GameObject(RootName, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(MatchHud));
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -58,9 +67,18 @@ namespace PhysicsReversi.Editor
             hud.stacker = AddStacker(scene, match, recognition, input.view);
 
             BuildScoreBar(root.transform, hud);
-            BuildControls(root.transform, true);
-            BuildControls(root.transform, false);
-            BuildCountdown(root.transform, hud);
+            BuildTitle(root.transform, hud, scene);
+            Undo.RecordObject(match, "Show the title"); match.showTitle = true;
+            var behind = new GameObject(BehindName, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            SceneManager.MoveGameObjectToScene(behind, scene);
+            Undo.RegisterCreatedObjectUndo(behind, "Build match HUD");
+            var behindCanvas = behind.GetComponent<Canvas>(); behindCanvas.renderMode = RenderMode.ScreenSpaceOverlay; behindCanvas.sortingOrder = 29;
+            var behindScaler = behind.GetComponent<CanvasScaler>(); behindScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            behindScaler.referenceResolution = new Vector2(1280, 720); behindScaler.matchWidthOrHeight = .5f;
+            hud.behindBlur = behindCanvas;
+            BuildControls(behind.transform, true);
+            BuildControls(behind.transform, false);
+            BuildCountdown(root.transform, behind.transform, hud);
             BuildTimeUp(root.transform, hud);
             BuildResult(root.transform, hud);
 
@@ -104,6 +122,64 @@ namespace PhysicsReversi.Editor
             var time = Text(back, "Time", "3:00", 26, Plum, plain, TextAlignmentOptions.Center);
             Stretch(time.rectTransform, 0, 1);
             hud.timer = timer; hud.timerBack = back.GetComponent<Image>(); hud.timerText = time;
+            hud.scoreBar = group.gameObject;
+        }
+
+        // The title (UI.md, proposal A of 2026-11-30): the game's name large over the middle of the
+        // board, the scene behind it blurred. The countdown's pins show with it (not its rule line); the
+        // controls stay in their corners; "Press F H or A to start" blinks at the bottom.
+        static void BuildTitle(Transform parent, MatchHud hud, Scene scene)
+        {
+            var group = Node(parent, "Title", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+            Stretch(group, 0, 0);
+            var name = Text(group, "Name", GameName, 136, Milk, titleHeavy, TextAlignmentOptions.Center);
+            name.font = titleFont;
+            name.rectTransform.anchoredPosition = Vector2.zero;   // the middle of the screen, up and down name.rectTransform.sizeDelta = new Vector2(1240, 170);
+
+            var hint = Node(group, "Start", new Vector2(.5f, 0), Vector2.zero, Vector2.zero);
+            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 30);
+            // Built from the same keys as the controls, then enlarged: it is the one thing to do here.
+            hint.localScale = Vector3.one * 1.7f;
+            var line = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
+            line.spacing = 6; line.childAlignment = TextAnchor.MiddleCenter;
+            line.childControlWidth = line.childControlHeight = true; line.childForceExpandWidth = line.childForceExpandHeight = false;
+            Fit(hint.gameObject);
+            Word(hint, "Press"); Key(hint, "F"); Key(hint, "H"); Word(hint, "or"); Pad(hint); Word(hint, "to start");
+            hud.titleHint = hint.gameObject.AddComponent<CanvasGroup>();
+
+            hud.title = group.gameObject; group.gameObject.SetActive(false);
+            hud.titleBlur = BuildTitleBlur(scene); hud.blurClearSeconds = .12f;
+        }
+
+        // A global volume over the toon look, with a strong depth of field focused just in front of
+        // the camera, so the whole table goes soft. The HUD fades its weight.
+        static Volume BuildTitleBlur(Scene scene)
+        {
+            const string name = "Title Blur";
+            string path = UiDir + "TitleBlur.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null) { profile = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(profile, path); }
+            if (!profile.TryGet(out DepthOfField focus))
+            {
+                focus = profile.Add<DepthOfField>(true);
+                focus.name = "DepthOfField"; focus.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                AssetDatabase.AddObjectToAsset(focus, profile);
+            }
+            focus.active = true;
+            focus.mode.Override(DepthOfFieldMode.Bokeh);
+            focus.focusDistance.Override(.1f); focus.aperture.Override(1f); focus.focalLength.Override(300f);
+            EditorUtility.SetDirty(profile);
+
+            GameObject obj = null;
+            foreach (var root in scene.GetRootGameObjects()) if (root.name == name) obj = root;
+            if (obj == null)
+            {
+                obj = new GameObject(name, typeof(Volume)); SceneManager.MoveGameObjectToScene(obj, scene);
+                Undo.RegisterCreatedObjectUndo(obj, "Title blur");
+            }
+            var volume = obj.GetComponent<Volume>();
+            volume.isGlobal = true; volume.priority = 100; volume.sharedProfile = profile; volume.weight = 0; volume.enabled = false;
+            return volume;
         }
 
         // The controls stay on screen for the whole match (UI.md), mirrored about the middle of the
@@ -113,7 +189,7 @@ namespace PhysicsReversi.Editor
             var group = Node(parent, black ? "Controls Black" : "Controls White", new Vector2(black ? 0 : 1, 0), new Vector2(black ? 26 : -26, 16), Vector2.zero);
             group.pivot = new Vector2(black ? 0 : 1, 0);
             var column = group.gameObject.AddComponent<VerticalLayoutGroup>();
-            column.spacing = 5; column.childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
+            column.spacing = 25; column.childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
             column.childControlWidth = column.childControlHeight = true; column.childForceExpandWidth = column.childForceExpandHeight = false;
             Fit(group.gameObject);
 
@@ -123,30 +199,39 @@ namespace PhysicsReversi.Editor
             var second = Row(group, "Grab", black);
             if (black)
             {
-                foreach (var k in move) Key(first, k);
-                Word(first, "/"); Word(first, "Stick  Move");
-                Key(second, grab); Word(second, "/"); Pad(second); Word(second, "Grab · Tap to place · Hold to throw");
+                Cluster(first, move);
+                Word(first, "/"); Stick(first); Word(first, "Move");
+                GrabKeys(second, grab, true); Word(second, "Grab · Tap to place · Hold to throw");
             }
             else
             {
-                Word(first, "Move  Stick"); Word(first, "/");
-                foreach (var k in move) Key(first, k);
-                Word(second, "Grab · Tap to place · Hold to throw"); Pad(second); Word(second, "/"); Key(second, grab);
+                Word(first, "Move"); Stick(first); Word(first, "/");
+                Cluster(first, move);
+                Word(second, "Grab · Tap to place · Hold to throw"); GrabKeys(second, grab, false);
             }
+            // The stick and the words stand on the bottom row of the movement keys, not in the
+            // middle of the two rows: each is a key tall, and the row lines its parts up at the bottom.
+            first.GetComponent<HorizontalLayoutGroup>().childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
+            foreach (Transform part in first)
+                if (part.GetComponent<TMP_Text>() != null) part.gameObject.AddComponent<LayoutElement>().minHeight = KeySize;
         }
 
-        static void BuildCountdown(Transform parent, MatchHud hud)
+        static void BuildCountdown(Transform parent, Transform behind, MatchHud hud)
         {
             var group = Node(parent, "Countdown", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
             var number = Text(group, "Number", "3", 150, Milk, heavy, TextAlignmentOptions.Center);
             number.rectTransform.anchoredPosition = new Vector2(0, 29); number.rectTransform.sizeDelta = new Vector2(600, 200);
             var intro = Node(group, "Intro", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-            Label(intro, "Rule", "Most stones of your color in 3 minutes wins", 22, Milk, Plum, new Vector2(0, -79), new Vector2(.5f, .5f));
+            // No rule line under the countdown or on the title (dropped 2026-11-30).
+            // The pins point at the figures in the scene, so they sit behind the title's blur with them.
+            var pinGroup = Node(behind, "Pins", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+            Stretch(pinGroup, 0, 0);
+            hud.pinGroup = pinGroup.gameObject; pinGroup.gameObject.SetActive(false);
             hud.pins = new RectTransform[2];
             for (int i = 0; i < 2; i++)
             {
                 bool black = i == 0;
-                var pin = Node(intro, black ? "Pin Black" : "Pin White", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+                var pin = Node(pinGroup, black ? "Pin Black" : "Pin White", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
                 pin.pivot = new Vector2(.5f, 0);
                 var arrow = Node(pin, "Arrow", new Vector2(.5f, 0), Vector2.zero, new Vector2(20, 13));
                 arrow.pivot = new Vector2(.5f, 0);
@@ -190,7 +275,9 @@ namespace PhysicsReversi.Editor
             Sized(Chip(score, "White Chip", Vector2.zero, 40, Milk), 40, 40);
 
             var hint = Node(group, "Play Again", new Vector2(.5f, 0), Vector2.zero, Vector2.zero);
-            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 24);
+            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 30);
+            // Built from the same keys as the controls, then enlarged: it is the one thing to do here.
+            hint.localScale = Vector3.one * 1.7f;
             var line = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
             line.spacing = 6; line.childAlignment = TextAnchor.MiddleCenter;
             line.childControlWidth = line.childControlHeight = true; line.childForceExpandWidth = line.childForceExpandHeight = false;
@@ -333,27 +420,78 @@ namespace PhysicsReversi.Editor
             return row;
         }
 
-        // A key cap: a plum frame, thicker at the bottom, around a milk face with the letter.
-        static void Key(Transform parent, string letter)
+        // The four movement keys as they sit on a keyboard: the top one over the middle of the three
+        // below, a quarter key to the left (the rows are staggered). keys: top, then left, middle, right.
+        static void Cluster(Transform parent, string[] keys)
         {
-            var key = Node(parent, "Key " + letter, new Vector2(.5f, .5f), Vector2.zero, new Vector2(26, 28));
-            Sized(key, 26, 28);
-            Rounded(key, Plum, 6);
-            var face = Node(key, "Face", Vector2.zero, Vector2.zero, Vector2.zero);
-            face.anchorMin = Vector2.zero; face.anchorMax = Vector2.one; face.offsetMin = new Vector2(2.5f, 4.5f); face.offsetMax = new Vector2(-2.5f, -2.5f);
-            Rounded(face, Milk, 4);
-            var text = Text(face, "Letter", letter, 15, Plum, plain, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform, 0, 0);
+            const float w = KeySize, h = KeySize, gap = 3, step = w + gap;
+            var cluster = Node(parent, "Keys " + string.Concat(keys), new Vector2(.5f, .5f), Vector2.zero, new Vector2(3 * w + 2 * gap, 2 * h + 3));
+            Sized(cluster, 3 * w + 2 * gap, 2 * h + 3);
+            float top = (h + 3) * .5f;
+            Key(cluster, keys[0]).anchoredPosition = new Vector2(-step * .25f, top);
+            for (int i = 0; i < 3; i++) Key(cluster, keys[i + 1]).anchoredPosition = new Vector2((i - 1) * step, -top);
         }
 
-        // The gamepad's south button.
-        static void Pad(Transform parent)
+        // A key cap: a plum frame, thicker at the bottom, around a milk face with the letter.
+        // Kenney's Input Prompts (CC0, WalkAssets/UI/Prompts, 2026-11-30): white keys and buttons with
+        // the letter cut out. Each sits on a plum backing a little bigger than it, which edges it and
+        // shows through the letter, so the prompts match the HUD's milk-and-plum look.
+        const float KeySize = 28, PromptEdge = 2.5f;
+        // The drawn part fills the middle 96 of the images' 128 pixels.
+        const float PromptFill = 96f / 128f;
+        const string PromptDir = UiDir + "Prompts/";
+
+        static RectTransform Key(Transform parent, string letter) => Prompt(parent, "Key " + letter, "keyboard_" + letter.ToLowerInvariant(), KeySize, false);
+
+        static RectTransform Prompt(Transform parent, string name, string file, float size, bool round)
         {
-            var pad = Chip(parent, "Pad A", Vector2.zero, 26, Milk);
-            Sized(pad, 26, 26);
-            var text = Text(pad, "Letter", "A", 14, Plum, plain, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform, 0, 0);
+            var node = Node(parent, name, new Vector2(.5f, .5f), Vector2.zero, new Vector2(size, size));
+            Sized(node, size, size);
+            if (round) { var ring = node.gameObject.AddComponent<Image>(); ring.sprite = circle; ring.color = Plum; ring.raycastTarget = false; }
+            else Rounded(node, Plum, 6);
+            float drawn = (size - 2 * PromptEdge) / PromptFill;
+            var face = Node(node, "Prompt", new Vector2(.5f, .5f), Vector2.zero, new Vector2(drawn, drawn));
+            var image = face.gameObject.AddComponent<Image>();
+            image.sprite = PromptSprite(file); image.color = Milk; image.raycastTarget = false; image.preserveAspect = true;
+            return node;
         }
+
+        static Sprite PromptSprite(string file)
+        {
+            string path = PromptDir + file + ".png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) { Debug.LogError("Missing prompt image " + path); return null; }
+            if (importer.textureType != TextureImporterType.Sprite || !importer.mipmapEnabled)
+            {
+                // Drawn at about a quarter of their size, so mipmaps keep the edges clean.
+                importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = true; importer.filterMode = FilterMode.Trilinear; importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        // The grab key, "/" and the pad's A, packed as tightly as the other rows, the outer key on the
+        // same outer edge as the movement keys above (tried 2026-11-30 in place of "/" under S).
+        static void GrabKeys(Transform parent, string grab, bool black)
+        {
+            // Half a key, the row's spacing and the "/" with its margins either side of the middle.
+            float reach = KeySize * .5f + 4 + 6, width = 2 * reach + KeySize;
+            var group = Node(parent, "Grab Keys", new Vector2(.5f, .5f), Vector2.zero, new Vector2(width, KeySize));
+            Sized(group, width, KeySize);
+            float outer = black ? -reach : reach;
+            Key(group, grab).anchoredPosition = new Vector2(outer, 0);
+            Pad(group).anchoredPosition = new Vector2(-outer, 0);
+            var slash = Text(group, "/", "/", 15, Milk, fine, TextAlignmentOptions.Center);
+            slash.rectTransform.sizeDelta = new Vector2(KeySize, KeySize);
+        }
+
+        // The left stick, for moving with a gamepad.
+        static void Stick(Transform parent) => Prompt(parent, "Pad Stick", "xbox_stick_l", KeySize, true);
+
+        // The gamepad's south button.
+        static RectTransform Pad(Transform parent) => Prompt(parent, "Pad A", "xbox_button_a", KeySize, true);
 
         static void Word(Transform parent, string value)
         {
@@ -392,6 +530,27 @@ namespace PhysicsReversi.Editor
             // Pointing down: the tip at the bottom middle.
             triangle = MakeSprite("Triangle", 64, (x, y) => y >= 2 && Mathf.Abs(x - 32) <= (y - 2) * 30f / 60f, 0);
             MakeFont();
+            MakeTitleFont();
+        }
+
+        // M PLUS Rounded 1c Black (OFL) for the Japanese name: only its characters are drawn.
+        static void MakeTitleFont()
+        {
+            string path = FontDir + "MPLUSRounded1c SDF.asset";
+            titleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (titleFont == null)
+            {
+                var source = AssetDatabase.LoadAssetAtPath<Font>(FontDir + "MPLUSRounded1c-Black.ttf");
+                titleFont = TMP_FontAsset.CreateFontAsset(source, 64, 16, GlyphRenderMode.SDFAA, 512, 512, AtlasPopulationMode.Dynamic, true);
+                titleFont.name = "MPLUSRounded1c SDF";
+                AssetDatabase.CreateAsset(titleFont, path);
+                titleFont.atlasTextures[0].name = "MPLUSRounded1c SDF Atlas"; AssetDatabase.AddObjectToAsset(titleFont.atlasTextures[0], titleFont);
+                titleFont.material.name = "MPLUSRounded1c SDF Material"; AssetDatabase.AddObjectToAsset(titleFont.material, titleFont);
+            }
+            titleFont.TryAddCharacters(GameName, out string missing);
+            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("M PLUS Rounded 1c lacks: " + missing);
+            EditorUtility.SetDirty(titleFont); AssetDatabase.SaveAssets();
+            titleHeavy = Preset(titleFont, "MPLUSRounded1c Heavy Outline", .11f);
         }
 
         static bool RoundBox(float x, float y, float half, float radius)
@@ -449,16 +608,16 @@ namespace PhysicsReversi.Editor
             // 1280x720), so one width per band of sizes gives the mock-ups' strokes: about 2-3 px on
             // small words, 3 px on the counts, 6-7 px on the big titles.
             plain = font.material;
-            fine = Preset("Fredoka Fine Outline", .28f);       // 15-24 pt: the controls, short notes
-            outlined = Preset("Fredoka Outlined", .18f);       // 26-64 pt: the counts, gains, result title
-            heavy = Preset("Fredoka Heavy Outline", .11f);     // 72-150 pt: the countdown, TIME UP, result numbers
+            fine = Preset(font, "Fredoka Fine Outline", .28f);       // 15-24 pt: the controls, short notes
+            outlined = Preset(font, "Fredoka Outlined", .18f);       // 26-64 pt: the counts, gains, result title
+            heavy = Preset(font, "Fredoka Heavy Outline", .11f);     // 72-150 pt: the countdown, TIME UP, result numbers
         }
 
-        static Material Preset(string name, float width)
+        static Material Preset(TMP_FontAsset of, string name, float width)
         {
             string path = FontDir + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null) { material = new Material(font.material) { name = name }; AssetDatabase.CreateAsset(material, path); }
+            if (material == null) { material = new Material(of.material) { name = name }; AssetDatabase.CreateAsset(material, path); }
             // The font's own material uses the mobile shader, which draws no outline unless told to;
             // the full one always does.
             material.shader = Shader.Find("TextMeshPro/Distance Field");

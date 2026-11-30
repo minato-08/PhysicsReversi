@@ -7,7 +7,8 @@ namespace PhysicsReversi.Walk
     // ~0.6 past its edge and the figures' feet cast none at all, both lost to the shadow bias
     // (measured in Play, 2026-11-25). Their own shadow casting is turned off in the toon scene,
     // so this is their only shadow. A stone's falls along the sun, so a lifted stone's shadow
-    // slides away; a figure's sits right under its feet, to show it standing on the table.
+    // slides away. A figure casts its real shadow, in the shape of its body (2026-11-30), and this
+    // adds a patch right under its feet, where the real one is lost, so the two join at the feet.
     // Each shadow is a box drawn with GroundShadow.shader, which darkens the up-facing surfaces
     // inside it (a screen-space decal): the table, the top of the board frame, the cell marks.
     // Looks only: it reads transforms and never touches bodies, controllers or the rules.
@@ -23,11 +24,13 @@ namespace PhysicsReversi.Walk
         [Range(0, 1)] public float amount = .7f;
         [Tooltip("How much of the shadow's radius the edge fades over. The fade starts at the sharp edge's place and reaches outward. 0 is a sharp edge.")]
         [Range(0, .8f)] public float softness = .3f;
+        [Tooltip("Edge softness of a stone's shadow at Fade Height; it grows from Softness as the stone rises.")]
+        [Range(0, .9f)] public float liftedSoftness = .8f;
         [Tooltip("Decor standing up from the table (the board frame). The shadow boxes reach up to its top, and a stone resting on it measures its height from there.")]
         public Bounds[] raised = new Bounds[0];
         [Header("Held stones")]
         [Tooltip("A held stone's shadow falls straight down, full size and crisp, to show where it would land (2026-11-30). Off: it slides along the sun and fades with height like any lifted stone.")]
-        public bool heldStraightDown = true;
+        public bool heldStraightDown;
         [Range(0, 1)] public float heldAmount = .75f;
         [Tooltip("The soft band starts at the stone's edge and fades outward, so the solid part stays where the stone would land. 0 is a sharp edge.")]
         [Range(0, .8f)] public float heldSoftness = .3f;
@@ -37,6 +40,8 @@ namespace PhysicsReversi.Walk
         [Tooltip("Half width and half depth of the shadow under a figure (world). Wider than the torso (0.68), or the body hides it from the camera.")]
         public Vector2 figureSize = new Vector2(1.1f, .95f);
         [Range(0, 1)] public float figureAmount = .9f;
+        [Tooltip("The figures cast their real shadow too, shaped like their bodies. The patch under the feet joins it to them.")]
+        public bool figuresCastShadows = true;
 
         // How far the boxes reach below the table and above the highest raised top. Shoes and
         // stone sides inside the box are not shaded (they do not face up), and stone tops (0.36
@@ -68,6 +73,10 @@ namespace PhysicsReversi.Walk
             boxBottom = groundHeight - Below; boxHeight = top + Above - boxBottom;
             block = new MaterialPropertyBlock();
             foreach (var light in FindObjectsByType<Light>()) if (light.type == LightType.Directional) sun = light;
+            if (figuresCastShadows)
+                foreach (var figure in figures)
+                    foreach (var r in figure.GetComponentsInChildren<Renderer>())
+                        if (r.GetComponentInParent<CarryStone>() == null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
         void LateUpdate()
@@ -105,7 +114,8 @@ namespace PhysicsReversi.Walk
                 float along = Mathf.Max(across * Mathf.Abs(up.y), halfThickness * 1.6f);
                 // The middle of the stone's height decides where the middle of its shadow falls.
                 float middle = Mathf.Max(0, height) + halfThickness * Mathf.Abs(up.y);
-                Place(i, new Vector3(p.x, 0, p.z) + slide * middle, turn, across, along, amount * (1 - lift));
+                // The higher the stone, the softer its shadow, like the sun's own (ToonShadows.hlsl).
+                Place(i, new Vector3(p.x, 0, p.z) + slide * middle, turn, across, along, amount * (1 - lift), Mathf.Lerp(softness, liftedSoftness, lift));
             }
 
             for (int f = 0; f < figures.Length; f++)

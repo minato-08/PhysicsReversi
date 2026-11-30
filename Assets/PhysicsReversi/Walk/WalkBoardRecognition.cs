@@ -41,6 +41,8 @@ namespace PhysicsReversi.Walk
         public bool requireRivalNeighbor;
         [Tooltip("Color of the corner marks around a confirmed stone. Other recognized cells keep the mark material's own color.")]
         public Color confirmedMark = new Color(.82f, .95f, .9f, 1);
+        [Tooltip("Show the corner marks on cells with a stone. Off in the toon trial, where CellShade lights the cell instead (2026-11-30).")]
+        public bool showMarks = true;
         [Header("Current board")]
         [SerializeField] string recognitionState = "Starting";
         [SerializeField] int blackRecognized;
@@ -118,7 +120,7 @@ namespace PhysicsReversi.Walk
                     : "Unrecognized: boundary / overlap / competition");
             }
             foreach (var cell in cells)
-                if (cell != null && cell.marker != null) cell.marker.enabled = Snapshot.Ids[cell.cellIndex] >= 0;
+                if (cell != null && cell.marker != null) cell.marker.enabled = showMarks && Snapshot.Ids[cell.cellIndex] >= 0;
             blackRecognized = Snapshot.Count(1); whiteRecognized = Snapshot.Count(2);
         }
         // Every stone is ticked, not only the recognized ones: time out of a cell counts too.

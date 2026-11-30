@@ -172,8 +172,12 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Open Cell Hints: Alpha | Require Rival Neighborのとき、持っている石の真下の置けるマスを黄色で塗る、点滅のいちばん明るいときの不透明度 | 0〜1 | 0.35 | 0.35 |
 | Open Cell Hints: Dimmest | 点滅のいちばん暗いときの不透明度（Alphaに対する割合） | 0〜1 | 0.3 | 0.3 |
 | Open Cell Hints: Blinks Per Second | 1秒あたりの点滅の回数。0で点滅しない | 回 | 2.5 | 2.5 |
-| Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。「ここに落ちる」という印 | — | オン | オン |
-| Contact Shadows: Held Amount / Held Softness / Held Scale | 持っている石の影の濃さ、縁のぼかし（石の縁から外へぼける。0でくっきり）、石に対する大きさ（1で落ちる位置ちょうど） | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
+| Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。離した瞬間に普通の影へ切り替わって跳ぶので、使わない | — | オフ | オフ |
+| Contact Shadows: Held Amount / Held Softness / Held Scale | Held Straight Downがオンのときだけ使う、持っている石の影の濃さ、縁のぼかし、大きさ | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
+| Contact Shadows: Lifted Softness | 持ち上がった石の影の縁のぼかし。石が高くなるほど、Softnessからこの値へ近づく | 0〜0.9 | 0.8 | 0.8 |
+| Contact Shadows: Figures Cast Shadows | オンにすると、人形が体の形どおりの本物の影を落とす。人形の影はこれだけ（足の下に置いていた接地影は、うその二重の影に見えたのでやめた。2026-11-30） | — | オン | オン |
+| Landing Rings: Color / Edge Color / Black Color / Black Edge Color | 点線の円は、持っている人の石の色。白は白い点にプラムの縁、黒は紺の点に白い縁 | — | 白 / プラム / 紺 / 白 | 白 / プラム / 紺 / 白 |
+| Landing Rings: Edge Width / Dashes / Dash Fill / Width / Lift | 持っている石の真下に出す点線の円の、縁の太さ、点の数、1つの区切りのうち描く割合、点の太さ、盤からの高さ。円の大きさは石と同じ | — | 0.06 / 16 / 0.6 / 0.2 / 0.02 | 0.06 / 16 / 0.6 / 0.2 / 0.02 |
 
 確定しない理由は、石のInspectorの`Recognition`に出ます。`pushed in`は押されて入った石、`off the middle`は中心から離れすぎた石、`no rival beside it`は隣に相手の石がない石です。
 
@@ -328,8 +332,6 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Amount | 石の影の濃さ | 0〜1 | 0.7 |
 | Softness | 影のふちのぼかし幅（影の半径に対する割合）。0でくっきり | 0〜0.8 | 0.3 |
 | Raised | 机から立ち上がっている飾り（盤の枠）の範囲。枠に乗った石の影の高さに使う。組み立てで決まる | — | — |
-| Figure Size | 人形の下の影の、半分の幅と半分の奥行き。体の幅（0.68）より広くしないと、カメラから体で隠れる | m | (1.1, 0.95) |
-| Figure Amount | 人形の影の濃さ | 0〜1 | 0.9 |
 
 ## 11. スクリプトの外の値
 
@@ -346,3 +348,7 @@ Unityの部品やアセットで決まる値です。物理の結果に大きく
 | カメラ | `Main Camera`の位置、向き、Field of View | 専用のスクリプトはない |
 
 Character Controllerと石のRigidbodyは、まだ1人ずつ、1個ずつ値を持っています。2人で同じ値にすることを忘れないでください。
+
+本物の影（太陽のシャドウマップ）のぼけ方は、`WalkAssets/Toon/ToonShadows.hlsl`の定数で決まる。影をつくる物から遠いほどぼける（2026-11-30）。`TOON_SHADOW_SPREAD`（距離1あたりのぼけの半径、0.09）、`TOON_SHADOW_MIN`／`MAX`（ぼけの半径の最小と最大、0.02と1.0）、`TOON_SHADOW_SEARCH`（影をつくる物を探す範囲、0.7）。接地影（`GroundShadow`）は、本物の影がすでにかかっている所では暗くしない。
+
+影（2026-11-30、トゥーン版）：影はすべてなし。盤の上の情報が大事なゲームで、接触影でも邪魔になったため。太陽の影はなし（ライトのShadowsをNone）、石と人形の下の楕円（`ContactShadows`）はオフ。画面の深度から作る接触影も試したが、やめた（コミット`32c0546`に残る）。下の`Contact Shadows`の値と、本物の影のぼけ方（`ToonShadows.hlsl`）は、影を戻すときのためのもので、いまは使っていない。
