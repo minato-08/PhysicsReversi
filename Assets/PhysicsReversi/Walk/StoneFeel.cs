@@ -62,7 +62,7 @@ namespace PhysicsReversi.Walk
 
         void OnGrabbed(WalkPlayer player, CarryStone stone)
         {
-            var r = Renderer(stone); ToonFx.Pop(r, grabPop, .2f); ToonFx.Flash(r, new Color(1, 1, 1, .35f), .1f);
+            var r = Renderer(stone); ToonFx.Pop(r, grabPop, .2f); ToonFx.Flash(r, Palette.Fade(Palette.StoneWhite, .35f), .1f);
             Burst(stone.transform.position, 4, Palette.Player(player.playerId), 2.5f, .25f, .3f);
         }
 

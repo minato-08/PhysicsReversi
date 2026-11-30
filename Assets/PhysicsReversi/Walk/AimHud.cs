@@ -12,16 +12,16 @@ namespace PhysicsReversi.Walk
         [Tooltip("One scene object per player, moved onto that player's stone. Uses the SilhouetteHighlight materials.")]
         public MeshRenderer[] highlights;
         [Header("The action would grab this stone")]
-        public Color grabEdge = new Color(1, .85f, .2f, 1);
-        public Color grabFill = new Color(1, .85f, .2f, .04f);
+        public Color grabEdge = Palette.Accent;
+        public Color grabFill = Palette.Fade(Palette.Accent, .04f);
         [Tooltip("Outline thickness in pixels on a 720-pixel-high screen.")]
         [Range(1, 12)] public float grabWidth = 4;
         [Header("The stone being carried (quieter)")]
-        public Color heldEdge = new Color(1, 1, 1, .8f);
-        public Color heldFill = new Color(1, 1, 1, .015f);
+        public Color heldEdge = Palette.Fade(Palette.StoneWhite, .8f);
+        public Color heldFill = Palette.Fade(Palette.StoneWhite, .015f);
         [Range(1, 12)] public float heldWidth = 2.5f;
         [Header("A charging throw (the carried stone's outline grows toward this)")]
-        public Color chargedEdge = new Color(1, .85f, .2f, 1);
+        public Color chargedEdge = Palette.Accent;
         [Range(1, 12)] public float chargedWidth = 6;
         const int Segments = 48;
         static readonly int EdgeColor = Shader.PropertyToID("_EdgeColor");
