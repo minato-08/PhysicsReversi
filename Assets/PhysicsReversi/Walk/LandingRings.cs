@@ -13,19 +13,24 @@ namespace PhysicsReversi.Walk
         [Tooltip("Found in the scene when empty.")]
         public WalkPlayer[] players;
         public Color color = Color.white;
+        [Tooltip("Each dash is edged in this colour, so the white reads on the pale cells and the cream table.")]
+        public Color edgeColor = Palette.Outline;
+        [Tooltip("Width of that edge on each side of a dash (world units). 0 for none.")]
+        [Min(0)] public float edgeWidth = .06f;
         [Tooltip("Number of dashes around the ring.")]
-        [Range(6, 48)] public int dashes = 18;
+        [Range(6, 48)] public int dashes = 16;
         [Tooltip("Share of each dash's slot that is drawn; the rest is the gap.")]
-        [Range(.1f, .9f)] public float dashFill = .55f;
+        [Range(.1f, .9f)] public float dashFill = .6f;
         [Tooltip("Width of the dashes (world units).")]
-        [Min(.01f)] public float width = .12f;
+        [Min(.01f)] public float width = .2f;
         [Tooltip("Height above the table, so the ring is not lost in it.")]
         public float lift = .02f;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        MeshRenderer[] rings;
-        MaterialPropertyBlock look;
+        MeshRenderer[] rings, edges;
+        MaterialPropertyBlock look, edgeLook;
         float builtRadius;
+        Mesh ringMesh, edgeMesh;
 
         void Start()
         {
@@ -35,58 +40,72 @@ namespace PhysicsReversi.Walk
             if (recognition != null && recognition.cells != null)
                 foreach (var cell in recognition.cells) if (cell != null && cell.marker != null) { material = cell.marker.sharedMaterial; break; }
             if (material == null || recognition.boardOrigin == null) { enabled = false; return; }
-            rings = new MeshRenderer[players.Length];
+            rings = new MeshRenderer[players.Length]; edges = new MeshRenderer[players.Length];
             for (int i = 0; i < players.Length; i++)
             {
-                var obj = new GameObject("Landing Ring", typeof(MeshFilter), typeof(MeshRenderer));
-                obj.transform.SetParent(transform, false);
-                var r = obj.GetComponent<MeshRenderer>(); r.sharedMaterial = material;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = false;
-                rings[i] = r;
+                // The edge first and below; the white over it.
+                edges[i] = Part("Landing Ring Edge", material, 0);
+                rings[i] = Part("Landing Ring", material, 1);
             }
-            look = new MaterialPropertyBlock();
+            look = new MaterialPropertyBlock(); edgeLook = new MaterialPropertyBlock();
+        }
+
+        MeshRenderer Part(string name, Material material, int order)
+        {
+            var obj = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            obj.transform.SetParent(transform, false);
+            var r = obj.GetComponent<MeshRenderer>(); r.sharedMaterial = material; r.sortingOrder = order;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = false;
+            return r;
         }
 
         void LateUpdate()
         {
-            look.SetColor(BaseColor, color);
+            look.SetColor(BaseColor, color); edgeLook.SetColor(BaseColor, edgeColor);
             float table = recognition.boardOrigin.position.y + lift;
             for (int i = 0; i < players.Length; i++)
             {
                 var stone = players[i] != null ? players[i].HeldStone : null;
                 rings[i].enabled = stone != null;
+                edges[i].enabled = stone != null && edgeWidth > 0;
                 if (stone == null) continue;
                 float radius = stone.transform.lossyScale.x * .5f;
-                var filter = rings[i].GetComponent<MeshFilter>();
-                if (filter.sharedMesh == null || !Mathf.Approximately(radius, builtRadius)) { filter.sharedMesh = Ring(radius); builtRadius = radius; }
+                if (!Mathf.Approximately(radius, builtRadius) || ringMesh == null)
+                {
+                    ringMesh = Ring(radius, width, 0); edgeMesh = Ring(radius, width + 2 * edgeWidth, edgeWidth); builtRadius = radius;
+                }
+                rings[i].GetComponent<MeshFilter>().sharedMesh = ringMesh;
+                edges[i].GetComponent<MeshFilter>().sharedMesh = edgeMesh;
                 var p = stone.transform.position;
-                rings[i].transform.SetPositionAndRotation(new Vector3(p.x, table, p.z), Quaternion.identity);
-                rings[i].transform.localScale = Vector3.one;
-                rings[i].SetPropertyBlock(look);
+                rings[i].transform.SetPositionAndRotation(new Vector3(p.x, table + .006f, p.z), Quaternion.identity);
+                edges[i].transform.SetPositionAndRotation(new Vector3(p.x, table, p.z), Quaternion.identity);
+                rings[i].SetPropertyBlock(look); edges[i].SetPropertyBlock(edgeLook);
             }
         }
 
         void OnDisable()
         {
             if (rings != null) foreach (var r in rings) if (r != null) r.enabled = false;
+            if (edges != null) foreach (var r in edges) if (r != null) r.enabled = false;
         }
 
         // Dashes around a circle of this radius, the stone's edge running down their middle; flat,
-        // facing up and down.
-        Mesh Ring(float radius)
+        // facing up and down. overhang lengthens each dash at both ends (for the edge around it).
+        Mesh Ring(float radius, float width, float overhang)
         {
             const int steps = 4;
             int n = Mathf.Max(3, dashes);
             var vertices = new Vector3[n * (steps + 1) * 2];
             var triangles = new int[n * steps * 12];
             float inner = radius - width * .5f, outer = radius + width * .5f, slot = 2 * Mathf.PI / n;
+            float extra = overhang / Mathf.Max(.01f, radius);
             int v = 0, t = 0;
             for (int d = 0; d < n; d++)
             {
                 int first = v;
                 for (int s = 0; s <= steps; s++)
                 {
-                    float a = slot * (d + dashFill * s / steps);
+                    float a = slot * (d + dashFill * s / steps) + Mathf.Lerp(-extra, extra, (float)s / steps);
                     var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                     vertices[v++] = dir * inner; vertices[v++] = dir * outer;
                 }
