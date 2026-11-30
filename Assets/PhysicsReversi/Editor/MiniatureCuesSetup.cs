@@ -1,0 +1,189 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using PhysicsReversi.Walk;
+
+namespace PhysicsReversi.Editor
+{
+    // Scale cues for the miniature look (2026-12-01, trial). Everyday things everyone knows the size of,
+    // a wood grain at real-desk fineness, and a camera that looks down more steeply with a wider lens.
+    // Real sizes use one stone (2.6 units) as a real reversi stone (about 3.5 cm): 1 unit ~ 1.35 cm.
+    // Decor only: nothing here has a collider. Each menu can be run again; it rebuilds what it made.
+    public static class MiniatureCuesSetup
+    {
+        const string SceneName = "PhysicsReversiToon";
+        const string GroupName = "Desk Things";
+        const string GrainPath = "Assets/PhysicsReversi/WalkAssets/Toon/TableGrain.png";
+        // One repeat of the grain texture covers this many world units of the table.
+        const float GrainTileWorld = 20f;
+
+        static bool Ready(out UnityEngine.SceneManagement.Scene scene)
+        {
+            scene = EditorSceneManager.GetActiveScene();
+            if (EditorApplication.isPlaying) { Debug.LogWarning("Stop Play first."); return false; }
+            if (scene.name != SceneName) { Debug.LogWarning("Open " + SceneName + " first."); return false; }
+            return true;
+        }
+
+        // ---- 1. Everyday things at their real size -------------------------------------------------
+
+        [MenuItem("Physics Reversi/Walk/Add Desk Things (Trial)")]
+        public static void AddDeskThings()
+        {
+            if (!Ready(out var scene)) return;
+            var shader = Shader.Find(ToonLookSetup.ShaderName);
+            var top = GameObject.Find("Walkable surrounding floor");
+            if (shader == null || top == null) { Debug.LogError("The toon shader or the table top is missing."); return; }
+            foreach (var root in scene.GetRootGameObjects()) if (root.name == GroupName) Undo.DestroyObjectImmediate(root);
+            var group = new GameObject(GroupName);
+            Undo.RegisterCreatedObjectUndo(group, "Add desk things");
+
+            // The existing toy materials are only loaded: ToonLookSetup.Toon would reset values other menus
+            // set on them (the face's extra ambient). Only the coffee's colour is new.
+            var yellow = Existing(shader, "ToonAccent", Palette.Accent, 2f);
+            var coral = Existing(shader, "ToonPlayerBlack", Palette.PlayerBlack, 2.5f);
+            var sky = Existing(shader, "ToonPlayerWhite", Palette.PlayerWhite, 2.5f);
+            var milk = Existing(shader, "ToonStoneWhite", Palette.StoneWhite, ToonLookSetup.StoneOutline);
+            var ink = Existing(shader, "ToonInk", Palette.Outline, 0f);
+            var wood = Existing(shader, "ToonFace", Palette.Face, 2.5f);
+            var latte = Existing(shader, "ToonLatte", Palette.RoomFloor, 0f);
+
+            float y = top.GetComponent<Renderer>().bounds.max.y;
+
+            // A yellow pencil (17.5 cm) lying in the strip between the board's far side and the table edge.
+            var pencil = Empty("Pencil", group.transform, new Vector3(-19.4f, y + .28f, -7f), 6);
+            Part("Body", PrimitiveType.Cylinder, pencil, Vector3.zero, new Vector3(.55f, 5.6f, .55f), yellow, new Vector3(90, 0, 0));
+            Part("Ferrule", PrimitiveType.Cylinder, pencil, new Vector3(0, 0, -5.9f), new Vector3(.58f, .35f, .58f), milk, new Vector3(90, 0, 0));
+            Part("Eraser", PrimitiveType.Cylinder, pencil, new Vector3(0, 0, -6.6f), new Vector3(.55f, .4f, .55f), coral, new Vector3(90, 0, 0));
+            Part("Wood", PrimitiveType.Sphere, pencil, new Vector3(0, 0, 6.2f), new Vector3(.55f, .55f, 1.8f), wood, Vector3.zero);
+            Part("Lead", PrimitiveType.Sphere, pencil, new Vector3(0, 0, 7.05f), new Vector3(.16f, .16f, .45f), ink, Vector3.zero);
+
+            // A mug (8 cm wide, 9 cm tall) of milky coffee in the far right corner, beyond the white reserve.
+            var mug = Empty("Mug", group.transform, new Vector3(-18.6f, y, 20.2f), 0);
+            Part("Cup", PrimitiveType.Cylinder, mug, new Vector3(0, 3.3f, 0), new Vector3(5.9f, 3.3f, 5.9f), sky, Vector3.zero);
+            Part("Coffee", PrimitiveType.Cylinder, mug, new Vector3(0, 6.62f, 0), new Vector3(5.1f, .02f, 5.1f), latte, Vector3.zero);
+            Part("Handle", PrimitiveType.Capsule, mug, new Vector3(0, 3.4f, -3.6f), new Vector3(.9f, 1.7f, .9f), sky, Vector3.zero);
+
+            // Two coins (2.3 cm), a little smaller than a stone, by the blocks in the far left corner.
+            Part("Coin", PrimitiveType.Cylinder, group.transform, new Vector3(-17.2f, y + .06f, -20.4f), new Vector3(1.7f, .06f, 1.7f), yellow, Vector3.zero);
+            Part("Coin", PrimitiveType.Cylinder, group.transform, new Vector3(-16.4f, y + .18f, -21.4f), new Vector3(1.7f, .06f, 1.7f), yellow, new Vector3(4, 0, 0));
+
+            // A white eraser (6 cm) in a blue sleeve, in the near right corner beyond the white reserve.
+            var eraser = Empty("Eraser", group.transform, new Vector3(17.6f, y, 19.6f), 24);
+            Part("Rubber", PrimitiveType.Cube, eraser, new Vector3(0, .45f, 0), new Vector3(1.7f, .9f, 4.4f), milk, Vector3.zero);
+            Part("Sleeve", PrimitiveType.Cube, eraser, new Vector3(0, .46f, .5f), new Vector3(1.76f, .94f, 2.8f), sky, Vector3.zero);
+
+            EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
+            Debug.Log("Desk things placed under " + GroupName + ".");
+        }
+
+        static Material Existing(Shader shader, string name, Color colour, float outline) =>
+            AssetDatabase.LoadAssetAtPath<Material>(ToonLookSetup.Folder + "/" + name + ".mat")
+            ?? ToonLookSetup.Toon(shader, name, colour, outline);
+
+        static Transform Empty(string name, Transform parent, Vector3 position, float yaw)
+        {
+            var obj = new GameObject(name);
+            obj.transform.SetParent(parent, false); obj.transform.localPosition = position; obj.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            return obj.transform;
+        }
+
+        // Boxes and cylinders take the outline meshes (corners joined), as Polish Toon Look gives the toys.
+        static Transform Part(string name, PrimitiveType shape, Transform parent, Vector3 position, Vector3 scale, Material material, Vector3 euler)
+        {
+            var obj = GameObject.CreatePrimitive(shape);
+            Object.DestroyImmediate(obj.GetComponent<Collider>()); // decor never touches the game
+            obj.name = name; obj.isStatic = true;
+            obj.transform.SetParent(parent, false); obj.transform.localPosition = position; obj.transform.localScale = scale;
+            obj.transform.localRotation = Quaternion.Euler(euler);
+            var outlineMesh = shape == PrimitiveType.Cube ? "OutlineCube" : shape == PrimitiveType.Cylinder ? "OutlineCylinder" : null;
+            if (outlineMesh != null)
+            {
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(ToonLookSetup.Folder + "/" + outlineMesh + ".asset");
+                if (mesh != null) obj.GetComponent<MeshFilter>().sharedMesh = mesh;
+            }
+            var renderer = obj.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return obj.transform;
+        }
+
+        // ---- 2. Wood grain at real-desk fineness ---------------------------------------------------
+
+        [MenuItem("Physics Reversi/Walk/Add Table Grain (Trial)")]
+        public static void AddTableGrain()
+        {
+            if (!Ready(out var scene)) return;
+            var top = GameObject.Find("Walkable surrounding floor");
+            if (top == null) { Debug.LogError("The table top is missing."); return; }
+            WriteGrainTexture();
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(GrainPath);
+            var material = top.GetComponent<Renderer>().sharedMaterial;
+            Undo.RecordObject(material, "Add table grain");
+            var size = top.GetComponent<Renderer>().bounds.size;
+            material.SetTexture("_BaseMap", texture);
+            // Planks run along the table's long side (z); the texture's v runs along the planks.
+            material.SetTextureScale("_BaseMap", new Vector2(size.x / GrainTileWorld, size.z / GrainTileWorld));
+            EditorUtility.SetDirty(material);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Table grain on " + material.name + ".");
+        }
+
+        // White with faint grain lines (about 7 mm apart) and plank seams (about 9 cm apart), tinted by
+        // the material's palette colour. It only multiplies, so the table stays the palette's cream.
+        static void WriteGrainTexture()
+        {
+            const int size = 512;
+            const float planks = 3;        // seams per repeat: 20 units / 3 ~ 6.7 units ~ 9 cm
+            const float lines = 40;        // grain lines per repeat: 20 / 40 = 0.5 units ~ 7 mm
+            var pixels = new Color32[size * size];
+            for (int py = 0; py < size; py++)
+                for (int px = 0; px < size; px++)
+                {
+                    float u = px / (float)size, v = py / (float)size;
+                    float plank = Mathf.Floor(u * planks);
+                    // Each plank's grain wanders on its own, so the seams read as separate boards.
+                    float wander = Mathf.Sin(v * Mathf.PI * 2 * 2 + plank * 1.7f) * .018f + Mathf.Sin(v * Mathf.PI * 2 * 5 + plank * 3.1f) * .006f;
+                    float g = Mathf.Repeat((u + wander) * lines + plank * .37f, 1f);
+                    float line = Mathf.SmoothStep(0, 1, 1 - Mathf.Abs(g - .5f) * 2) ; // 1 at a line's centre
+                    float shade = 1 - .045f * Mathf.Pow(line, 6);
+                    float seamDist = Mathf.Abs(Mathf.Repeat(u * planks + .5f, 1f) - .5f) / planks * size; // pixels to the nearest seam
+                    if (seamDist < 1.5f) shade *= .86f;
+                    byte c = (byte)Mathf.RoundToInt(255 * shade);
+                    pixels[py * size + px] = new Color32(c, c, c, 255);
+                }
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            texture.SetPixels32(pixels); texture.Apply();
+            File.WriteAllBytes(GrainPath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(GrainPath, ImportAssetOptions.ForceUpdate);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(GrainPath);
+            importer.wrapMode = TextureWrapMode.Repeat; importer.mipmapEnabled = true; importer.anisoLevel = 4;
+            importer.sRGBTexture = true; importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.SaveAndReimport();
+        }
+
+        // ---- 3. A steeper, wider camera -----------------------------------------------------------
+
+        // Before (2026-12-01): position (27.7, 37.4, 0), looking 56 degrees down, field of view 40.
+        public static float CameraPitch = 66f, CameraFov = 50f, CameraDistance = 40f;
+        // Where the camera aims: a little nearer than the board's centre so the table's front edge shows.
+        public static Vector3 CameraAim = new Vector3(1.5f, -.5f, 0);
+
+        [MenuItem("Physics Reversi/Walk/Set Miniature Camera (Trial)")]
+        public static void SetCamera()
+        {
+            if (!Ready(out var scene)) return;
+            var camera = Camera.main;
+            Undo.RecordObject(camera.transform, "Set miniature camera"); Undo.RecordObject(camera, "Set miniature camera");
+            // The board's near side is +x (black on the left), as the current camera looks along -x.
+            var rotation = Quaternion.Euler(CameraPitch, -90, 0);
+            camera.transform.SetPositionAndRotation(CameraAim - rotation * Vector3.forward * CameraDistance, rotation);
+            camera.fieldOfView = CameraFov;
+            EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+            Debug.Log($"Miniature camera: pitch {CameraPitch}, fov {CameraFov}, distance {CameraDistance}, at {camera.transform.position}.");
+        }
+    }
+}
