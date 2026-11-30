@@ -52,8 +52,9 @@ namespace PhysicsReversi.Editor
 
             float y = top.GetComponent<Renderer>().bounds.max.y;
 
-            // A yellow pencil (17.5 cm) lying in the strip between the board's far side and the table edge.
-            var pencil = Empty("Pencil", group.transform, new Vector3(-19.4f, y + .28f, -7f), 6);
+            // A yellow pencil (17.5 cm) in the strip between the black reserve and the table's left edge:
+            // at the board's depth it stays sharp, and no HUD covers it there.
+            var pencil = Empty("Pencil", group.transform, new Vector3(-5.2f, y + .28f, -26.95f), 90);
             Part("Body", PrimitiveType.Cylinder, pencil, Vector3.zero, new Vector3(.55f, 5.6f, .55f), yellow, new Vector3(90, 0, 0));
             Part("Ferrule", PrimitiveType.Cylinder, pencil, new Vector3(0, 0, -5.9f), new Vector3(.58f, .35f, .58f), milk, new Vector3(90, 0, 0));
             Part("Eraser", PrimitiveType.Cylinder, pencil, new Vector3(0, 0, -6.6f), new Vector3(.55f, .4f, .55f), coral, new Vector3(90, 0, 0));
@@ -70,6 +71,10 @@ namespace PhysicsReversi.Editor
             Part("Coin", PrimitiveType.Cylinder, group.transform, new Vector3(-17.2f, y + .06f, -20.4f), new Vector3(1.7f, .06f, 1.7f), yellow, Vector3.zero);
             Part("Coin", PrimitiveType.Cylinder, group.transform, new Vector3(-16.4f, y + .18f, -21.4f), new Vector3(1.7f, .06f, 1.7f), yellow, new Vector3(4, 0, 0));
 
+            // A 30 cm ruler with centimetre marks in the strip beyond the white reserve: the plainest scale cue.
+            var rulerMat = RulerMaterial(shader);
+            Part("Ruler", PrimitiveType.Cube, group.transform, new Vector3(0, y + .08f, 26.95f), new Vector3(RulerLength, .15f, 1.85f), rulerMat, Vector3.zero);
+
             // A white eraser (6 cm) in a blue sleeve, in the near right corner beyond the white reserve.
             var eraser = Empty("Eraser", group.transform, new Vector3(17.6f, y, 19.6f), 24);
             Part("Rubber", PrimitiveType.Cube, eraser, new Vector3(0, .45f, 0), new Vector3(1.7f, .9f, 4.4f), milk, Vector3.zero);
@@ -77,6 +82,44 @@ namespace PhysicsReversi.Editor
 
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
             Debug.Log("Desk things placed under " + GroupName + ".");
+        }
+
+        // 30 cm at 1 unit ~ 1.35 cm.
+        const float RulerLength = 22.2f;
+        const string RulerPath = "Assets/PhysicsReversi/WalkAssets/Toon/RulerMarks.png";
+
+        // Milk plastic with marks in the outline colour: a long mark every 5 cm, a middle one every
+        // centimetre, a short one every half centimetre, along the edge nearer the board.
+        static Material RulerMaterial(Shader shader)
+        {
+            const int width = 1024, height = 64, cm = 30;
+            var pixels = new Color32[width * height];
+            // The texture multiplies the milk base colour, so the marks are the outline colour divided by milk.
+            var mark = new Color(Palette.Outline.r / Palette.StoneWhite.r, Palette.Outline.g / Palette.StoneWhite.g, Palette.Outline.b / Palette.StoneWhite.b);
+            Color32 paper = Color.white, ink = mark;
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = paper;
+            for (int half = 1; half < cm * 2; half++)
+            {
+                int x = Mathf.RoundToInt(half * width / (cm * 2f));
+                float length = half % 10 == 0 ? .55f : half % 2 == 0 ? .38f : .22f;
+                int thick = half % 10 == 0 ? 3 : 2;
+                for (int py = 0; py < Mathf.RoundToInt(height * length); py++)
+                    for (int dx = 0; dx < thick; dx++)
+                        if (x + dx < width) pixels[py * width + x + dx] = ink;
+            }
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, true);
+            texture.SetPixels32(pixels); texture.Apply();
+            File.WriteAllBytes(RulerPath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(RulerPath, ImportAssetOptions.ForceUpdate);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(RulerPath);
+            importer.wrapMode = TextureWrapMode.Clamp; importer.mipmapEnabled = true; importer.anisoLevel = 8;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+            var material = Existing(shader, "ToonRuler", Palette.StoneWhite, 2f);
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RulerPath));
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         static Material Existing(Shader shader, string name, Color colour, float outline) =>
