@@ -182,8 +182,9 @@ namespace PhysicsReversi.Editor
         }
 
         // The figures stand on the table: the visual drops by the controller's skin width (the
-        // controller hovers that much above the ground), and only ContactShadows shades under
-        // them. Their real shadow fell away from the feet and made them look afloat (2026-11-25).
+        // controller hovers that much above the ground), and ContactShadows shades under them. Their
+        // real shadow alone fell away from the feet and made them look afloat (2026-11-25); since
+        // 2026-11-30 ContactShadows turns it back on at run time, joined to the patch under the feet.
         static void GroundFigures(UnityEngine.SceneManagement.Scene scene)
         {
             foreach (var root in scene.GetRootGameObjects())
