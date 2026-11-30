@@ -31,8 +31,10 @@ namespace PhysicsReversi.Editor
 
         const string DeskName = "Desk";
         const string MatGridPath = "Assets/PhysicsReversi/WalkAssets/Toon/MatGrid.png";
-        // The desk (about 78 x 120 cm) around the mat: x is depth (camera side +), z is width.
-        const float DeskBack = -34f, DeskFront = 24f, DeskHalfWidth = 44f, DeskThickness = 1.6f;
+        // The desk (about 69 x 120 cm, a real desk's depth) around the mat: x is depth (camera side +), z is
+        // width. Its back stands against the room's wall, which the menu moves up to it; its front edge shows
+        // at the bottom of the picture, with the floor beyond it (2026-12-01).
+        const float DeskBack = -26.5f, DeskFront = 24.5f, DeskHalfWidth = 44f, DeskThickness = 1.6f;
         // One repeat of the mat grid covers 10 cm.
         const float MatGridTileWorld = 7.4f;
 
@@ -65,7 +67,9 @@ namespace PhysicsReversi.Editor
             if (lens != null)
             {
                 Undo.RecordObject(lens, "Make real desk");
-                lens.tableOffset = .6f; lens.nearFalloff = 5f; lens.farFalloff = 8f; lens.spread = 4f;
+                // Half strength (2026-12-01): a camera this close to a desk would still be mostly in focus,
+                // so the desk itself is told by the things around it; the blur only softens the distance.
+                lens.tableOffset = .6f; lens.nearFalloff = 5f; lens.farFalloff = 8f; lens.spread = 4f; lens.strength = .5f;
             }
 
             // The toy room's apron and legs were sized for the old table; the desk brings its own.
@@ -92,6 +96,23 @@ namespace PhysicsReversi.Editor
                     float legTop = underY - 1.2f, height = legTop - floorY;
                     Part("Leg", PrimitiveType.Cylinder, desk.transform, new Vector3(centreX + sx * (depth / 2 - 2.5f), floorY + height / 2, sz * (DeskHalfWidth - 2.5f)), new Vector3(2.4f, height / 2, 2.4f), edge, Vector3.zero);
                 }
+
+            // The desk meets the wall: the toy room's wall, baseboard and window move up to the desk's back
+            // (the wall's face to DeskBack), and the window rises to sit above the desk top, not inside it.
+            var wall = GameObject.Find("Toy Room/Wall");
+            if (wall != null)
+            {
+                float face = wall.GetComponent<Renderer>().bounds.max.x, shift = DeskBack - face;
+                foreach (var name in new[] { "Wall", "Baseboard", "Window" })
+                {
+                    var part = GameObject.Find("Toy Room/" + name);
+                    if (part == null) continue;
+                    Undo.RecordObject(part.transform, "Make real desk");
+                    part.transform.position += new Vector3(shift, 0, 0);
+                }
+            }
+            var window = GameObject.Find("Toy Room/Window");
+            if (window != null) { Undo.RecordObject(window.transform, "Make real desk"); var p = window.transform.position; p.y = deskTop + 6f; window.transform.position = p; }
 
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
             AddDeskThings();
@@ -163,7 +184,7 @@ namespace PhysicsReversi.Editor
             Part("Lead", PrimitiveType.Sphere, pencil, new Vector3(0, 0, 7.05f), new Vector3(.16f, .16f, .45f), ink, Vector3.zero);
 
             // A mug (8 cm wide, 9 cm tall) of milky coffee in the far right corner.
-            var mug = Empty("Mug", group.transform, onDesk ? new Vector3(-25.5f, y, 33.5f) : new Vector3(-18.6f, y, 20.2f), 0);
+            var mug = Empty("Mug", group.transform, onDesk ? new Vector3(-19f, y, 34.5f) : new Vector3(-18.6f, y, 20.2f), 0);
             Part("Cup", PrimitiveType.Cylinder, mug, new Vector3(0, 3.3f, 0), new Vector3(5.9f, 3.3f, 5.9f), sky, Vector3.zero);
             Part("Coffee", PrimitiveType.Cylinder, mug, new Vector3(0, 6.62f, 0), new Vector3(5.1f, .02f, 5.1f), latte, Vector3.zero);
             Part("Handle", PrimitiveType.Capsule, mug, new Vector3(0, 3.4f, -3.6f), new Vector3(.9f, 1.7f, .9f), sky, Vector3.zero);
@@ -180,13 +201,13 @@ namespace PhysicsReversi.Editor
             if (onDesk)
             {
                 // A stack of three books (A5, 21 x 15 cm) in the far left corner of the desk.
-                var books = Empty("Books", group.transform, new Vector3(-26.5f, y, -36f), -12);
+                var books = Empty("Books", group.transform, new Vector3(-18f, y, -36.5f), -12);
                 Part("Book", PrimitiveType.Cube, books, new Vector3(0, .75f, 0), new Vector3(11.1f, 1.5f, 15.5f), coral, Vector3.zero);
                 Part("Pages", PrimitiveType.Cube, books, new Vector3(.25f, .75f, 0), new Vector3(10.7f, 1.3f, 15.3f), milk, Vector3.zero);
                 Part("Book", PrimitiveType.Cube, books, new Vector3(.3f, 2.25f, .2f), new Vector3(10.4f, 1.5f, 14.6f), Existing(shader, "ToonBlockMint", Palette.BoardDark, 2f), new Vector3(0, 7, 0));
                 Part("Book", PrimitiveType.Cube, books, new Vector3(-.2f, 3.6f, -.3f), new Vector3(10f, 1.2f, 14f), yellow, new Vector3(0, -5, 0));
                 // A pen pot (7 cm wide, 10 cm tall) with two pencils and a crayon standing in it, left of the mug.
-                var pot = Empty("Pen Pot", group.transform, new Vector3(-27f, y, 22f), 0);
+                var pot = Empty("Pen Pot", group.transform, new Vector3(-22.5f, y, 29.5f), 0);
                 Part("Pot", PrimitiveType.Cylinder, pot, new Vector3(0, 3.7f, 0), new Vector3(5.2f, 3.7f, 5.2f), coral, Vector3.zero);
                 Part("Pencil", PrimitiveType.Cylinder, pot, new Vector3(-.8f, 8.2f, .4f), new Vector3(.55f, 5f, .55f), yellow, new Vector3(6, 0, -8));
                 Part("Pencil", PrimitiveType.Cylinder, pot, new Vector3(.9f, 8f, -.6f), new Vector3(.55f, 4.8f, .55f), sky, new Vector3(-7, 0, 9));
@@ -329,10 +350,10 @@ namespace PhysicsReversi.Editor
         // ---- 3. A steeper, wider camera -----------------------------------------------------------
 
         // Before (2026-12-01): position (27.7, 37.4, 0), looking 56 degrees down, field of view 40.
-        // With the real desk (2026-12-01): pitch 64, distance 52, aimed 4.5 nearer than the board's centre,
-        // so desk shows both above the board and below it, where the tilt-shift band goes soft.
-        public static float CameraPitch = 64f, CameraFov = 50f, CameraDistance = 52f;
-        public static Vector3 CameraAim = new Vector3(4.5f, -.5f, 0);
+        // With the desk against the wall (2026-12-01): pitch 58, distance 53, aimed 5 nearer than the board's
+        // centre, so the wall shows at the top and the desk's front edge, with the floor beyond, at the bottom.
+        public static float CameraPitch = 58f, CameraFov = 50f, CameraDistance = 53f;
+        public static Vector3 CameraAim = new Vector3(5f, -.5f, 0);
 
         [MenuItem("Physics Reversi/Walk/Set Miniature Camera (Trial)")]
         public static void SetCamera()
@@ -344,6 +365,8 @@ namespace PhysicsReversi.Editor
             var rotation = Quaternion.Euler(CameraPitch, -90, 0);
             camera.transform.SetPositionAndRotation(CameraAim - rotation * Vector3.forward * CameraDistance, rotation);
             camera.fieldOfView = CameraFov;
+            // A slow hand-held drift around this pose while playing.
+            if (camera.GetComponent<CameraDrift>() == null) Undo.AddComponent<CameraDrift>(camera.gameObject);
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
             Debug.Log($"Miniature camera: pitch {CameraPitch}, fov {CameraFov}, distance {CameraDistance}, at {camera.transform.position}.");
         }
