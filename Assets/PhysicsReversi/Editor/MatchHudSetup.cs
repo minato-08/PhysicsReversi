@@ -189,7 +189,7 @@ namespace PhysicsReversi.Editor
             var group = Node(parent, black ? "Controls Black" : "Controls White", new Vector2(black ? 0 : 1, 0), new Vector2(black ? 26 : -26, 16), Vector2.zero);
             group.pivot = new Vector2(black ? 0 : 1, 0);
             var column = group.gameObject.AddComponent<VerticalLayoutGroup>();
-            column.spacing = 10; column.childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
+            column.spacing = 25; column.childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
             column.childControlWidth = column.childControlHeight = true; column.childForceExpandWidth = column.childForceExpandHeight = false;
             Fit(group.gameObject);
 
@@ -472,15 +472,14 @@ namespace PhysicsReversi.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        // The grab key, "/" and the pad's A, packed as tightly as the other rows, with "/" under the
-        // middle of the three movement keys above them.
+        // The grab key, "/" and the pad's A, packed as tightly as the other rows, the outer key on the
+        // same outer edge as the movement keys above (tried 2026-11-30 in place of "/" under S).
         static void GrabKeys(Transform parent, string grab, bool black)
         {
-            const float gap = 3, step = KeySize + gap, width = 3 * KeySize + 2 * gap;
+            // Half a key, the row's spacing and the "/" with its margins either side of the middle.
+            float reach = KeySize * .5f + 4 + 6, width = 2 * reach + KeySize;
             var group = Node(parent, "Grab Keys", new Vector2(.5f, .5f), Vector2.zero, new Vector2(width, KeySize));
             Sized(group, width, KeySize);
-            // Half a key, the row's spacing and the "/" with its margins either side of the middle.
-            float reach = KeySize * .5f + 4 + 6;
             float outer = black ? -reach : reach;
             Key(group, grab).anchoredPosition = new Vector2(outer, 0);
             Pad(group).anchoredPosition = new Vector2(-outer, 0);
