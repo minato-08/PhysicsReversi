@@ -144,6 +144,77 @@ namespace PhysicsReversi.Editor
             importer.SaveAndReimport();
         }
 
+        // ---- 2b. Floorboards under the table -------------------------------------------------------
+
+        const string FloorPath = "Assets/PhysicsReversi/WalkAssets/Toon/Floorboards.png";
+        // One repeat of the floor texture: four boards across (12 cm each) and one board's run along.
+        const float FloorTileWorld = 35.6f;
+
+        // Takes away the rug under the table and gives the room's floor real floorboards: 12 cm wide,
+        // about 90 cm long with staggered end joints, a little lighter or darker board by board, with
+        // grain along them. The texture only multiplies the palette's floor colour (2026-12-01).
+        [MenuItem("Physics Reversi/Walk/Add Floorboards (Trial)")]
+        public static void AddFloorboards()
+        {
+            if (!Ready(out var scene)) return;
+            var floor = GameObject.Find("Toy Room/Room Floor");
+            if (floor == null) { Debug.LogError("The toy room's floor is missing (Build Toy Room)."); return; }
+            var rug = GameObject.Find("Toy Room/Rug");
+            if (rug != null) Undo.DestroyObjectImmediate(rug);
+            WriteFloorTexture();
+            var material = floor.GetComponent<Renderer>().sharedMaterial;
+            Undo.RecordObject(material, "Add floorboards");
+            var size = floor.GetComponent<Renderer>().bounds.size;
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(FloorPath));
+            material.SetTextureScale("_BaseMap", new Vector2(size.x / FloorTileWorld, size.z / FloorTileWorld));
+            EditorUtility.SetDirty(material);
+            // The floor 12 units below the table only half softens now (it used to be fully blurred 3 below),
+            // so the boards and their joints read as floorboards.
+            var lens = Object.FindAnyObjectByType<MiniatureLens>();
+            if (lens != null) { Undo.RecordObject(lens, "Add floorboards"); lens.belowFalloff = 24f; }
+            EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
+            Debug.Log("Floorboards on " + material.name + "; the rug is gone.");
+        }
+
+        static void WriteFloorTexture()
+        {
+            const int size = 1024, boards = 4;
+            var random = new System.Random(7);
+            // Each board: a shade, and where its end joint falls along v (staggered from its neighbours).
+            var shade = new float[boards]; var joint = new float[boards];
+            for (int i = 0; i < boards; i++) { shade[i] = .93f + (float)random.NextDouble() * .07f; joint[i] = (i * .37f + .11f) % 1f; }
+            var pixels = new Color32[size * size];
+            for (int py = 0; py < size; py++)
+                for (int px = 0; px < size; px++)
+                {
+                    float u = px / (float)size, v = py / (float)size;
+                    int board = Mathf.Min(boards - 1, (int)(u * boards));
+                    float across = u * boards - board; // 0..1 across this board
+                    float along = Mathf.Repeat(v - joint[board], 1f);
+                    // Grain: fine wavy lines along the board, each board with its own pattern.
+                    float wander = Mathf.Sin(v * Mathf.PI * 2 * 3 + board * 2.1f) * .06f + Mathf.Sin(v * Mathf.PI * 2 * 11 + board) * .015f;
+                    float g = Mathf.Repeat((across + wander) * 9 + board * .31f, 1f);
+                    float grain = Mathf.Pow(Mathf.SmoothStep(0, 1, 1 - Mathf.Abs(g - .5f) * 2), 5) * .07f;
+                    float c = shade[board] * (1 - grain);
+                    // Seams between boards (long sides) and the end joints, a pixel or two of shadow.
+                    float sideDist = Mathf.Min(across, 1 - across) * size / boards;
+                    float endDist = Mathf.Min(along, 1 - along) * size;
+                    if (sideDist < 2.5f) c *= .72f; else if (sideDist < 4f) c *= .9f;
+                    if (endDist < 2f) c *= .74f;
+                    byte b = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(c));
+                    pixels[py * size + px] = new Color32(b, b, b, 255);
+                }
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            texture.SetPixels32(pixels); texture.Apply();
+            File.WriteAllBytes(FloorPath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(FloorPath, ImportAssetOptions.ForceUpdate);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(FloorPath);
+            importer.wrapMode = TextureWrapMode.Repeat; importer.mipmapEnabled = true; importer.anisoLevel = 8;
+            importer.textureCompression = TextureImporterCompression.Compressed;
+            importer.SaveAndReimport();
+        }
+
         // ---- 3. A steeper, wider camera -----------------------------------------------------------
 
         // Before (2026-12-01): position (27.7, 37.4, 0), looking 56 degrees down, field of view 40.

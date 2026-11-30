@@ -7,7 +7,7 @@ using PhysicsReversi.Walk;
 namespace PhysicsReversi.Editor
 {
     // Dresses the space around the board as a desk in a child's room (ART.md "まわりの飾り"):
-    // an apron and legs under the existing table top, a wooden floor and a rug below, and three
+    // an apron and legs under the existing table top, a wooden floor below, and three
     // toys on the free corners of the top. Decor only: nothing here has a collider. Running it
     // again rebuilds the "Toy Room" group from scratch.
     public static class ToyRoomSetup
@@ -32,7 +32,6 @@ namespace PhysicsReversi.Editor
 
             var edge = ToonLookSetup.Toon(shader, "ToonTableEdge", Palette.TableEdge, 0f);
             var floor = ToonLookSetup.Toon(shader, "ToonRoomFloor", Palette.RoomFloor, 0f);
-            var rug = ToonLookSetup.Toon(shader, "ToonRug", Palette.Rug, 0f);
             var coral = ToonLookSetup.Toon(shader, "ToonPlayerBlack", Palette.PlayerBlack, 2.5f);
             var sky = ToonLookSetup.Toon(shader, "ToonPlayerWhite", Palette.PlayerWhite, 2.5f);
             var accent = ToonLookSetup.Toon(shader, "ToonAccent", Palette.Accent, 2f);
@@ -55,9 +54,9 @@ namespace PhysicsReversi.Editor
                     float legTop = underY - 1.2f, height = legTop - roomY;
                     Part("Leg", PrimitiveType.Cylinder, group.transform, new Vector3(b.center.x + sx * (hx - 2.5f), roomY + height / 2, b.center.z + sz * (hz - 2.5f)), new Vector3(2.2f, height / 2, 2.2f), edge);
                 }
-            // Room: a wide wooden floor and a rug a little larger than the table.
+            // Room: a wide wooden floor. Its boards (texture and tiling) come from Add Floorboards
+            // (MiniatureCuesSetup); the rug that lay under the table was taken out on 2026-12-01.
             Part("Room Floor", PrimitiveType.Cube, group.transform, new Vector3(b.center.x - 10, roomY - .5f, b.center.z), new Vector3(170, 1, 190), floor, false);
-            Part("Rug", PrimitiveType.Cube, group.transform, new Vector3(b.center.x, roomY + .03f, b.center.z), new Vector3(hx * 2 + 22, .06f, hz * 2 + 26), rug, false);
 
             // A ball on the far right corner of the top, beyond the board and the reserves. The other toys on
             // the top (lettered blocks, a die, a notepad and crayons) are built with detail by Add Desk Things
