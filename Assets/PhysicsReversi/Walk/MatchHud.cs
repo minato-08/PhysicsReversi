@@ -58,6 +58,8 @@ namespace PhysicsReversi.Walk
         public GameObject countdownIntro;
         [Tooltip("The one-line rule under the countdown; hidden on the title.")]
         public GameObject countdownRule;
+        [Tooltip("Holds the pins; on the canvas behind the title's blur.")]
+        public GameObject pinGroup;
         [Tooltip("One per player, in the order of Local Walk Input's players.")]
         public RectTransform[] pins;
         [Tooltip("The size of 3, 2, 1 against GO! (which is drawn at full size). Kept modest: GO! is the moment.")]
@@ -217,6 +219,7 @@ namespace PhysicsReversi.Walk
             SetActive(countdownIntro, counting || titling);
             if (countdownNumber != null) SetActive(countdownNumber.gameObject, !titling);
             SetActive(countdownRule, !titling);
+            SetActive(pinGroup, counting || titling);
             if (titling) { PlacePins(); lastCountdown = null; return; }
             if (!counting && !go) { lastCountdown = null; return; }
             string value = counting ? Mathf.CeilToInt(match.countdownSeconds - match.PhaseTime).ToString() : "GO!";
@@ -260,13 +263,16 @@ namespace PhysicsReversi.Walk
         void PlacePins()
         {
             if (pins == null || input == null || input.players == null || view == null) return;
-            var canvas = (RectTransform)transform;
             float bob = Mathf.Sin(Time.time * Mathf.PI / .6f) * 6;
             for (int i = 0; i < pins.Length && i < input.players.Length; i++)
             {
                 if (pins[i] == null || input.players[i] == null) continue;
+                // The pins' canvas is drawn by the camera while the title is blurred, over the screen otherwise.
+                var area = (RectTransform)pins[i].parent;
+                var drawnBy = pins[i].GetComponentInParent<Canvas>();
+                var eye = drawnBy != null && drawnBy.renderMode != RenderMode.ScreenSpaceOverlay ? drawnBy.worldCamera : null;
                 Vector3 screen = view.WorldToScreenPoint(input.players[i].transform.position + Vector3.up * pinHeight);
-                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out var local))
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, eye, out var local))
                     pins[i].anchoredPosition = local + Vector2.up * (6 + bob);
             }
         }

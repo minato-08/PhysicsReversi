@@ -78,7 +78,7 @@ namespace PhysicsReversi.Editor
             hud.behindBlur = behindCanvas;
             BuildControls(behind.transform, true);
             BuildControls(behind.transform, false);
-            BuildCountdown(root.transform, hud);
+            BuildCountdown(root.transform, behind.transform, hud);
             BuildTimeUp(root.transform, hud);
             BuildResult(root.transform, hud);
 
@@ -134,7 +134,7 @@ namespace PhysicsReversi.Editor
             Stretch(group, 0, 0);
             var name = Text(group, "Name", GameName, 136, Milk, titleHeavy, TextAlignmentOptions.Center);
             name.font = titleFont;
-            name.rectTransform.anchoredPosition = new Vector2(0, 37); name.rectTransform.sizeDelta = new Vector2(1240, 170);
+            name.rectTransform.anchoredPosition = Vector2.zero;   // the middle of the screen, up and down name.rectTransform.sizeDelta = new Vector2(1240, 170);
 
             var hint = Node(group, "Start", new Vector2(.5f, 0), Vector2.zero, Vector2.zero);
             hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, 30);
@@ -211,18 +211,22 @@ namespace PhysicsReversi.Editor
             }
         }
 
-        static void BuildCountdown(Transform parent, MatchHud hud)
+        static void BuildCountdown(Transform parent, Transform behind, MatchHud hud)
         {
             var group = Node(parent, "Countdown", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
             var number = Text(group, "Number", "3", 150, Milk, heavy, TextAlignmentOptions.Center);
             number.rectTransform.anchoredPosition = new Vector2(0, 29); number.rectTransform.sizeDelta = new Vector2(600, 200);
             var intro = Node(group, "Intro", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
             hud.countdownRule = Label(intro, "Rule", "Most stones of your color in 3 minutes wins", 22, Milk, Plum, new Vector2(0, -79), new Vector2(.5f, .5f)).gameObject;
+            // The pins point at the figures in the scene, so they sit behind the title's blur with them.
+            var pinGroup = Node(behind, "Pins", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+            Stretch(pinGroup, 0, 0);
+            hud.pinGroup = pinGroup.gameObject; pinGroup.gameObject.SetActive(false);
             hud.pins = new RectTransform[2];
             for (int i = 0; i < 2; i++)
             {
                 bool black = i == 0;
-                var pin = Node(intro, black ? "Pin Black" : "Pin White", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+                var pin = Node(pinGroup, black ? "Pin Black" : "Pin White", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
                 pin.pivot = new Vector2(.5f, 0);
                 var arrow = Node(pin, "Arrow", new Vector2(.5f, 0), Vector2.zero, new Vector2(20, 13));
                 arrow.pivot = new Vector2(.5f, 0);
