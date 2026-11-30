@@ -175,7 +175,7 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。離した瞬間に普通の影へ切り替わって跳ぶので、使わない | — | オフ | オフ |
 | Contact Shadows: Held Amount / Held Softness / Held Scale | Held Straight Downがオンのときだけ使う、持っている石の影の濃さ、縁のぼかし、大きさ | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
 | Contact Shadows: Lifted Softness | 持ち上がった石の影の縁のぼかし。石が高くなるほど、Softnessからこの値へ近づく | 0〜0.9 | 0.8 | 0.8 |
-| Contact Shadows: Figures Cast Shadows | オンにすると、人形が体の形どおりの本物の影を落とす。本物の影は足元で消えるので、足の下の接地影（Figure Size、Figure Amount）がつなぐ | — | オン | オン |
+| Contact Shadows: Figures Cast Shadows | オンにすると、人形が体の形どおりの本物の影を落とす。人形の影はこれだけ（足の下に置いていた接地影は、うその二重の影に見えたのでやめた。2026-11-30） | — | オン | オン |
 | Landing Rings: Color / Dashes / Dash Fill / Width / Lift | 持っている石の真下に出す点線の円の色、点の数、1つの区切りのうち描く割合、線の太さ（ワールド単位）、盤からの高さ。円の大きさは石と同じ | — | 白 / 18 / 0.55 / 0.12 / 0.02 | 白 / 18 / 0.55 / 0.12 / 0.02 |
 
 確定しない理由は、石のInspectorの`Recognition`に出ます。`pushed in`は押されて入った石、`off the middle`は中心から離れすぎた石、`no rival beside it`は隣に相手の石がない石です。
@@ -331,8 +331,6 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Amount | 石の影の濃さ | 0〜1 | 0.7 |
 | Softness | 影のふちのぼかし幅（影の半径に対する割合）。0でくっきり | 0〜0.8 | 0.3 |
 | Raised | 机から立ち上がっている飾り（盤の枠）の範囲。枠に乗った石の影の高さに使う。組み立てで決まる | — | — |
-| Figure Size | 人形の下の影の、半分の幅と半分の奥行き。体の幅（0.68）より広くしないと、カメラから体で隠れる | m | (1.1, 0.95) |
-| Figure Amount | 人形の影の濃さ | 0〜1 | 0.9 |
 
 ## 11. スクリプトの外の値
 
