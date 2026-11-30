@@ -16558,12 +16558,33 @@ Transform:
   m_GameObject: {fileID: 961739749}
   serializedVersion: 2
   m_LocalRotation: {x: 0.33196655, y: -0.62433827, z: 0.33196655, w: 0.62433827}
-  m_LocalPosition: {x: 37, y: 48, z: 0}
+  m_LocalPosition: {x: 27.7, y: 37.4, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &961739754
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 961739749}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9f89a9a8bc674845b4d23a053f63fc9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PhysicsReversi.Walk.MiniatureLens
+  board: {fileID: 266304605}
+  heightKept: 4
+  margin: 1
+  nearFalloff: 7
+  farFalloff: 7
+  belowFalloff: 3
+  tableOffset: 0.02
+  strength: 1
+  spread: 3
 --- !u!1 &966889984
 GameObject:
   m_ObjectHideFlags: 0
