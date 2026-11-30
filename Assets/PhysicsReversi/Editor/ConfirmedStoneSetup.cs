@@ -65,12 +65,10 @@ namespace PhysicsReversi.Editor
             rings.width = .2f; rings.dashes = 16; rings.dashFill = .6f; rings.edgeWidth = .06f; rings.edgeColor = Palette.Outline; rings.color = Color.white;
             // Black's ring is ink edged in white (2026-11-30).
             rings.blackColor = Palette.StoneBlack; rings.blackEdgeColor = Color.white;
-            // The corner marks hardly showed; instead a cell with a stone in it is a little darker
-            // (2026-11-30; lighting it up instead was tried the same day).
+            // No mark on cells with a stone (2026-11-30): the corner marks hardly showed, and a stone
+            // not confirmed yet is already striped yellow, so the cell needs no sign of its own.
+            // Shading the cells lighter or darker was tried the same day and dropped.
             recognition.showMarks = false;
-            var shade = recognition.GetComponent<CellShade>();
-            if (shade == null) shade = Undo.AddComponent<CellShade>(recognition.gameObject);
-            Undo.RecordObject(shade, "Cell shade"); shade.recognition = recognition; shade.emptyBrightness = 1; shade.takenBrightness = .88f;
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");
