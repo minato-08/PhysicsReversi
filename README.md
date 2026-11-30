@@ -323,6 +323,26 @@ Inspectorで調節できる値の意味、単位、いまの値は、`TUNING.md`
 
 どちらのシーンにも、Capture Practiceの石2個が置かれたままです。枠は削除済みです。
 
+## Web（unityroom）向けのビルド
+
+メニュー`Physics Reversi → Apply Web Release Settings (unityroom)`で、Web向けの設定をまとめて入れます（`WebReleaseSettings.cs`、2026-12-01）。unityroomの指定（Development Buildはオフ、Compression FormatはGzip、Decompression Fallbackはオフ）に、Unityのマニュアルが勧める値を足したものです。
+
+| 設定 | 値 | 理由 |
+|---|---|---|
+| Compression Format | Gzip | unityroomの指定 |
+| Decompression Fallback | オフ | unityroomの指定。サーバーが`Content-Encoding: gzip`を付けるので、ブラウザが自分で展開する |
+| Managed Stripping Level | High | 使わないC#のコードを削る。ランタイムのコードに反射は使っていない |
+| IL2CPP Code Generation | Optimize Size | wasmを小さくする |
+| Target WebAssembly 2023 | オン | Chrome 91、Safari 16.4、Firefox 89以降で動く |
+| Enable Exceptions | Explicitly Thrown Only | Noneにすると、例外が1つ起きただけでゲームが止まる。WebAssembly 2023で例外の負担は小さい |
+| Strip Unused Mesh Components | オン | シェーダーが使わない頂点の情報を削る |
+| Splash Screen | オフ（Unityロゴも） | Unity 6から任意。ロゴの画像だけで2.7MBあった |
+| Code Optimization | Disk Size with LTO | `Library/`に保存されるので、PCごとにメニューを実行し直す |
+
+タイトルのフォント（`MPLUSRounded1c SDF`）は、ゲーム名の文字だけを焼き込んだStaticのフォントアセットにしてある。Dynamicのままだと、7文字のために日本語フォントの本体（3.5MB）がビルドに入るため。ゲーム名（`MatchHudSetup.cs`の`GameName`）を変えたら、メニュー`Build Match HUD (Trial)`を実行し直す。焼き込んでいない文字は四角で表示される。
+
+Web向けの品質は`Mobile`（`Mobile_RPAsset`、MSAAなし、描画の解像度0.8倍、SSAOなし）で、エディタの`PC`とは見た目が少し違う。
+
 ## テスト
 
 メニュー`Physics Reversi → Run Rule Checks`で、ルール部分のテスト81項目を実行できます。見た目、反転の動き、衝突結果は、Playで確認する必要があります。

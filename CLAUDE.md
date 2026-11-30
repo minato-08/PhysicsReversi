@@ -46,6 +46,7 @@ CLIビルドスクリプトやUnity Test Frameworkのテストはない。検証
   - エディタが背面にあると、Playは毎秒約10フレームになる。`WalkPlayer`は`Update`で動くので、歩く、押す、持って回る、が絡む測定は、Play開始後に`UnityEngine.Time.captureFramerate = 60`を設定して行う。設定すると毎秒60フレーム相当で進み、実時間では遅くなる。Playを止めると元に戻る。設定せずに測った「体で押す強さ70」は、実際には何も押せない値だった。
   - スクリプトの初期値を変えても、開いたままのシーンのオブジェクトは、追加された時点の値を持ち続ける。初期値を変えたら、シーンを開き直すか、平面版を作り直してから測る。
 - 見た目、反転の動き、衝突結果は、Playでの手動確認が必要。
+- Web（unityroom）向けの設定は、メニュー`Physics Reversi → Apply Web Release Settings (unityroom)`（`WebReleaseSettings.cs`）で入れる。値と理由は`README.md`の「Web（unityroom）向けのビルド」。Code Optimizationだけは`Library/`に保存されるので、ビルドするPCごとに実行する。エディタからスクリプトでビルドすると、Input Systemが`InputSystem_Actions`をPlayer Settingsの`preloadedAssets`に入れたまま残すことがある。ビルドすると、TMPの動的フォント（`Fredoka SDF`）の中身も書き換わる。どちらもコミットに混ぜない。ビルドでプロジェクト直下にできる`Data/Plugins/lib_burst_generated.*`も同じ。
 
 ## アーキテクチャ
 

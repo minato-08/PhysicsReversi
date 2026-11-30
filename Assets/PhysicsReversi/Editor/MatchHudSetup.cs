@@ -547,10 +547,21 @@ namespace PhysicsReversi.Editor
                 titleFont.atlasTextures[0].name = "MPLUSRounded1c SDF Atlas"; AssetDatabase.AddObjectToAsset(titleFont.atlasTextures[0], titleFont);
                 titleFont.material.name = "MPLUSRounded1c SDF Material"; AssetDatabase.AddObjectToAsset(titleFont.material, titleFont);
             }
-            titleFont.TryAddCharacters(GameName, out string missing);
-            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("M PLUS Rounded 1c lacks: " + missing);
-            EditorUtility.SetDirty(titleFont); AssetDatabase.SaveAssets();
+            BakeTitleFont(titleFont);
             titleHeavy = Preset(titleFont, "MPLUSRounded1c Heavy Outline", .11f);
+        }
+
+        // Draws the name's characters into the atlas and freezes it (Static). A Dynamic font asset ships its
+        // whole source font for drawing at run time: 3.5 MB of Japanese glyphs for seven characters.
+        // A changed GameName needs this again (the menu runs it); characters not baked show as boxes.
+        public static void BakeTitleFont(TMP_FontAsset asset)
+        {
+            asset.atlasPopulationMode = AtlasPopulationMode.Dynamic;   // characters can only be added while dynamic
+            asset.TryAddCharacters(GameName, out string missing);
+            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("M PLUS Rounded 1c lacks: " + missing);
+            asset.atlasPopulationMode = AtlasPopulationMode.Static;
+            EditorUtility.SetDirty(asset); AssetDatabase.SaveAssets();
+            Debug.Log($"Title font baked: {asset.characterTable.Count} characters, {asset.atlasPopulationMode}");
         }
 
         static bool RoundBox(float x, float y, float half, float radius)
