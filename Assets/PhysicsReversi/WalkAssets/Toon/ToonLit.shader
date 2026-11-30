@@ -14,7 +14,16 @@ Shader "PhysicsReversi/ToonLit"
         _HighlightSize ("Highlight Size", Range(0.001, 0.5)) = 0.06
         _OutlineColor ("Outline Color", Color) = (0.2, 0.157, 0.29, 1)
         _OutlineWidth ("Outline Width (px)", Range(0, 10)) = 2
+        // Draws the outline this far nearer the camera (world units), along the line of sight, so it
+        // stays on screen where it is. Without it, the near rim of a thin thing lying on a surface
+        // (a stone on the board) loses its outline: the hull there is behind the surface in front.
+        _OutlineDepthBias ("Outline Pull Toward Camera (world)", Range(0, 2)) = 0
         _ReceiveAmbient ("Receive Ambient", Range(0, 1)) = 0.6
+        // A faint overlay on the caps of a stone that is not confirmed yet. Off at alpha 0.
+        _LooseColor ("Loose Overlay Color (A = strength)", Color) = (1, 1, 1, 0)
+        [Enum(Plain,0,Stripes,1,Dots,2)] _LoosePattern ("Loose Overlay Pattern", Float) = 1
+        _LooseScale ("Loose Overlay Density (repeats per unit)", Range(1, 20)) = 7
+        _LoosePulse ("Loose Overlay Blink (per second, 0 = steady)", Range(0, 4)) = 0
         // Per-renderer feedback, driven from script through a MaterialPropertyBlock (ToonFx).
         [HideInInspector] _Pop ("Pop Scale", Vector) = (1, 1, 1, 0)
         [HideInInspector] _FlashColor ("Flash Color (A = amount)", Color) = (1, 1, 1, 0)
@@ -45,9 +54,14 @@ Shader "PhysicsReversi/ToonLit"
             half _HighlightSize;
             half4 _OutlineColor;
             float _OutlineWidth;
+            float _OutlineDepthBias;
             half _ReceiveAmbient;
             float4 _Pop;
             half4 _FlashColor;
+            half4 _LooseColor;
+            float _LoosePattern;
+            float _LooseScale;
+            float _LoosePulse;
         CBUFFER_END
 
         // Squash and stretch for the look only: every pass scales the drawn vertices about the
@@ -96,6 +110,8 @@ Shader "PhysicsReversi/ToonLit"
                 float3 positionWS : TEXCOORD1;
                 half3  normalWS   : TEXCOORD2;
                 half   fogFactor  : TEXCOORD3;
+                float3 positionOS : TEXCOORD4;
+                half   capOS      : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -113,6 +129,8 @@ Shader "PhysicsReversi/ToonLit"
                 output.normalWS = half3(TransformObjectToWorldNormal(input.normalOS));
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.fogFactor = ComputeFogFactor(pos.positionCS.z);
+                output.positionOS = input.positionOS.xyz;
+                output.capOS = half(abs(input.normalOS.y));
                 return output;
             }
 
@@ -177,6 +195,31 @@ Shader "PhysicsReversi/ToonLit"
                 glint *= _HighlightColor.a * mainLight.shadowAttenuation;
                 color = lerp(color, _HighlightColor.rgb, glint);
 
+                // The loose overlay, on the flat caps only: plain, diagonal stripes or dots, laid in
+                // the stone's own space so it turns with the stone, and optionally blinking.
+                if (_LooseColor.a > 0.0h)
+                {
+                    float2 p = input.positionOS.xz * _LooseScale;
+                    half cover = 1.0h;
+                    if (_LoosePattern > 0.5 && _LoosePattern < 1.5)
+                    {
+                        // Half-width stripes: a triangle wave is 0 mid-stripe and 1 mid-gap.
+                        float q = (p.x + p.y) * 0.7071;
+                        float t = abs(frac(q) - 0.5) * 2.0;
+                        float w = max(fwidth(q) * 2.0, 1e-4);
+                        cover = half(1.0 - smoothstep(0.5 - w, 0.5 + w, t));
+                    }
+                    else if (_LoosePattern > 1.5)
+                    {
+                        float2 c = frac(p) - 0.5;
+                        float d = length(c) - 0.24;
+                        float w = max(fwidth(d), 1e-4);
+                        cover = half(1.0 - smoothstep(-w, w, d));
+                    }
+                    half blink = _LoosePulse > 0.0 ? half(0.55 + 0.45 * sin(_Time.y * 6.2832 * _LoosePulse)) : 1.0h;
+                    color = lerp(color, _LooseColor.rgb, cover * blink * _LooseColor.a * step(0.9h, input.capOS));
+                }
+
                 color = lerp(color, _FlashColor.rgb, _FlashColor.a);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
@@ -229,7 +272,9 @@ Shader "PhysicsReversi/ToonLit"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
-                float4 positionCS = TransformObjectToHClip(PopOS(input.positionOS.xyz));
+                float3 positionWS = TransformObjectToWorld(PopOS(input.positionOS.xyz));
+                positionWS += normalize(GetCameraPositionWS() - positionWS) * _OutlineDepthBias;
+                float4 positionCS = TransformWorldToHClip(positionWS);
                 float3 normalOS = dot(input.outlineOS, input.outlineOS) > .25 ? input.outlineOS : input.normalOS;
                 float3 normalWS = TransformObjectToWorldNormal(normalOS);
                 float2 normalCS = mul((float3x3)GetWorldToHClipMatrix(), normalWS).xy;
