@@ -40,45 +40,47 @@ namespace PhysicsReversi.Editor
             var group = new GameObject(GroupName);
             Undo.RegisterCreatedObjectUndo(group, "Add desk things");
 
-            // The existing toy materials are only loaded: ToonLookSetup.Toon would reset values other menus
-            // set on them (the face's extra ambient). Only the coffee's colour is new.
-            var yellow = Existing(shader, "ToonAccent", Palette.Accent, 2f);
-            var coral = Existing(shader, "ToonPlayerBlack", Palette.PlayerBlack, 2.5f);
-            var sky = Existing(shader, "ToonPlayerWhite", Palette.PlayerWhite, 2.5f);
-            var milk = Existing(shader, "ToonStoneWhite", Palette.StoneWhite, ToonLookSetup.StoneOutline);
-            var ink = Existing(shader, "ToonInk", Palette.Outline, 0f);
-            var wood = Existing(shader, "ToonFace", Palette.Face, 2.5f);
-            var latte = Existing(shader, "ToonLatte", Palette.RoomFloor, 0f);
-
             float y = top.GetComponent<Renderer>().bounds.max.y;
+            DeskProps.Begin(shader);
 
-            // A yellow pencil (17.5 cm) in the strip between the black reserve and the table's left edge:
-            // at the board's depth it stays sharp, and no HUD covers it there.
-            var pencil = Empty("Pencil", group.transform, new Vector3(-5.2f, y + .28f, -26.95f), 90);
-            Part("Body", PrimitiveType.Cylinder, pencil, Vector3.zero, new Vector3(.55f, 5.6f, .55f), yellow, new Vector3(90, 0, 0));
-            Part("Ferrule", PrimitiveType.Cylinder, pencil, new Vector3(0, 0, -5.9f), new Vector3(.58f, .35f, .58f), milk, new Vector3(90, 0, 0));
-            Part("Eraser", PrimitiveType.Cylinder, pencil, new Vector3(0, 0, -6.6f), new Vector3(.55f, .4f, .55f), coral, new Vector3(90, 0, 0));
-            Part("Wood", PrimitiveType.Sphere, pencil, new Vector3(0, 0, 6.2f), new Vector3(.55f, .55f, 1.8f), wood, Vector3.zero);
-            Part("Lead", PrimitiveType.Sphere, pencil, new Vector3(0, 0, 7.05f), new Vector3(.16f, .16f, .45f), ink, Vector3.zero);
+            // The toys on the table top that Build Toy Room used to make from plain boxes and cylinders are
+            // rebuilt here with detail, where they stood (or where they were written to stand).
+            var room = GameObject.Find("Toy Room");
+            Pose Take(string name, Vector3 fallback, float yaw)
+            {
+                var found = room != null ? room.transform.Find(name) : null;
+                if (found == null) return new Pose(fallback, Quaternion.Euler(0, yaw, 0));
+                var pose = new Pose(found.position, Quaternion.Euler(0, found.eulerAngles.y, 0));
+                Undo.DestroyObjectImmediate(found.gameObject);
+                return pose;
+            }
+            var blocks = Take("Blocks", new Vector3(-18.8f, y, -24.8f), 18);
+            var die = Take("Die", new Vector3(18.8f, y, 24.8f), 27);
+            var notebook = Take("Notebook", new Vector3(18.8f, y, -24.2f), -14);
+            while (room != null && room.transform.Find("Crayon") != null) Undo.DestroyObjectImmediate(room.transform.Find("Crayon").gameObject);
 
-            // A mug (8 cm wide, 9 cm tall) of milky coffee in the far right corner, beyond the white reserve.
-            var mug = Empty("Mug", group.transform, new Vector3(-18.6f, y, 20.2f), 0);
-            Part("Cup", PrimitiveType.Cylinder, mug, new Vector3(0, 3.3f, 0), new Vector3(5.9f, 3.3f, 5.9f), sky, Vector3.zero);
-            Part("Coffee", PrimitiveType.Cylinder, mug, new Vector3(0, 6.62f, 0), new Vector3(5.1f, .02f, 5.1f), latte, Vector3.zero);
-            Part("Handle", PrimitiveType.Capsule, mug, new Vector3(0, 3.4f, -3.6f), new Vector3(.9f, 1.7f, .9f), sky, Vector3.zero);
+            DeskProps.Blocks(group.transform, new Vector3(blocks.position.x, y, blocks.position.z), blocks.rotation.eulerAngles.y);
+            DeskProps.Die(group.transform, new Vector3(die.position.x, y, die.position.z), die.rotation.eulerAngles.y);
+            // The notepad is larger than the old notebook, so it sits a little inward, clear of the table edge;
+            // two crayons lie on it.
+            var pad = new Vector3(18.1f, y, -22.7f);
+            DeskProps.Notepad(group.transform, pad, notebook.rotation.eulerAngles.y);
+            DeskProps.Crayon(group.transform, pad + new Vector3(-1.6f, .85f, -1.5f), 35, AssetDatabase.LoadAssetAtPath<Material>(ToonLookSetup.Folder + "/ToonPlayerBlack.mat"));
+            DeskProps.Crayon(group.transform, pad + new Vector3(-.2f, .85f, -.3f), 70, AssetDatabase.LoadAssetAtPath<Material>(ToonLookSetup.Folder + "/ToonBlockMint.mat"));
 
+            // A yellow pencil (about 18 cm) in the strip between the black reserve and the table's left edge:
+            // at the board's depth it stays sharp, and no HUD covers it there. Its eraser end is at the root.
+            DeskProps.Pencil(group.transform, new Vector3(-11.9f, y + .26f, -26.95f), 0);
+            // A 30 cm ruler with centimetre marks and numbers in the strip beyond the white reserve.
+            DeskProps.Ruler(group.transform, new Vector3(0, y, 26.95f), 0, RulerLength);
+            // A mug (8 cm wide, 9 cm tall) of milky coffee in the far right corner, its handle toward the camera.
+            DeskProps.Mug(group.transform, new Vector3(-18.6f, y, 20.2f), 150);
             // Two coins (2.3 cm), a little smaller than a stone, by the blocks in the far left corner.
-            Part("Coin", PrimitiveType.Cylinder, group.transform, new Vector3(-17.2f, y + .06f, -20.4f), new Vector3(1.7f, .06f, 1.7f), yellow, Vector3.zero);
-            Part("Coin", PrimitiveType.Cylinder, group.transform, new Vector3(-16.4f, y + .18f, -21.4f), new Vector3(1.7f, .06f, 1.7f), yellow, new Vector3(4, 0, 0));
-
-            // A 30 cm ruler with centimetre marks in the strip beyond the white reserve: the plainest scale cue.
-            var rulerMat = RulerMaterial(shader);
-            Part("Ruler", PrimitiveType.Cube, group.transform, new Vector3(0, y + .08f, 26.95f), new Vector3(RulerLength, .15f, 1.85f), rulerMat, Vector3.zero);
-
-            // A white eraser (6 cm) in a blue sleeve, in the near right corner beyond the white reserve.
-            var eraser = Empty("Eraser", group.transform, new Vector3(17.6f, y, 19.6f), 24);
-            Part("Rubber", PrimitiveType.Cube, eraser, new Vector3(0, .45f, 0), new Vector3(1.7f, .9f, 4.4f), milk, Vector3.zero);
-            Part("Sleeve", PrimitiveType.Cube, eraser, new Vector3(0, .46f, .5f), new Vector3(1.76f, .94f, 2.8f), sky, Vector3.zero);
+            // Turned so their "10" reads upright from the camera, which looks along -x.
+            DeskProps.Coin(group.transform, new Vector3(-17.2f, y, -20.4f), new Vector3(0, -80, 0));
+            DeskProps.Coin(group.transform, new Vector3(-16.4f, y + .12f, -21.4f), new Vector3(4, -105, 0));
+            // A rounded eraser (6 cm) in a banded sleeve, in the near right corner beyond the white reserve.
+            DeskProps.Eraser(group.transform, new Vector3(17.6f, y, 19.6f), 24);
 
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
             Debug.Log("Desk things placed under " + GroupName + ".");
@@ -86,72 +88,6 @@ namespace PhysicsReversi.Editor
 
         // 30 cm at 1 unit ~ 1.35 cm.
         const float RulerLength = 22.2f;
-        const string RulerPath = "Assets/PhysicsReversi/WalkAssets/Toon/RulerMarks.png";
-
-        // Milk plastic with marks in the outline colour: a long mark every 5 cm, a middle one every
-        // centimetre, a short one every half centimetre, along the edge nearer the board.
-        static Material RulerMaterial(Shader shader)
-        {
-            const int width = 1024, height = 64, cm = 30;
-            var pixels = new Color32[width * height];
-            // The texture multiplies the milk base colour, so the marks are the outline colour divided by milk.
-            var mark = new Color(Palette.Outline.r / Palette.StoneWhite.r, Palette.Outline.g / Palette.StoneWhite.g, Palette.Outline.b / Palette.StoneWhite.b);
-            Color32 paper = Color.white, ink = mark;
-            for (int i = 0; i < pixels.Length; i++) pixels[i] = paper;
-            for (int half = 1; half < cm * 2; half++)
-            {
-                int x = Mathf.RoundToInt(half * width / (cm * 2f));
-                float length = half % 10 == 0 ? .55f : half % 2 == 0 ? .38f : .22f;
-                int thick = half % 10 == 0 ? 3 : 2;
-                for (int py = 0; py < Mathf.RoundToInt(height * length); py++)
-                    for (int dx = 0; dx < thick; dx++)
-                        if (x + dx < width) pixels[py * width + x + dx] = ink;
-            }
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, true);
-            texture.SetPixels32(pixels); texture.Apply();
-            File.WriteAllBytes(RulerPath, texture.EncodeToPNG());
-            Object.DestroyImmediate(texture);
-            AssetDatabase.ImportAsset(RulerPath, ImportAssetOptions.ForceUpdate);
-            var importer = (TextureImporter)AssetImporter.GetAtPath(RulerPath);
-            importer.wrapMode = TextureWrapMode.Clamp; importer.mipmapEnabled = true; importer.anisoLevel = 8;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.SaveAndReimport();
-            var material = Existing(shader, "ToonRuler", Palette.StoneWhite, 2f);
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RulerPath));
-            EditorUtility.SetDirty(material);
-            return material;
-        }
-
-        static Material Existing(Shader shader, string name, Color colour, float outline) =>
-            AssetDatabase.LoadAssetAtPath<Material>(ToonLookSetup.Folder + "/" + name + ".mat")
-            ?? ToonLookSetup.Toon(shader, name, colour, outline);
-
-        static Transform Empty(string name, Transform parent, Vector3 position, float yaw)
-        {
-            var obj = new GameObject(name);
-            obj.transform.SetParent(parent, false); obj.transform.localPosition = position; obj.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            return obj.transform;
-        }
-
-        // Boxes and cylinders take the outline meshes (corners joined), as Polish Toon Look gives the toys.
-        static Transform Part(string name, PrimitiveType shape, Transform parent, Vector3 position, Vector3 scale, Material material, Vector3 euler)
-        {
-            var obj = GameObject.CreatePrimitive(shape);
-            Object.DestroyImmediate(obj.GetComponent<Collider>()); // decor never touches the game
-            obj.name = name; obj.isStatic = true;
-            obj.transform.SetParent(parent, false); obj.transform.localPosition = position; obj.transform.localScale = scale;
-            obj.transform.localRotation = Quaternion.Euler(euler);
-            var outlineMesh = shape == PrimitiveType.Cube ? "OutlineCube" : shape == PrimitiveType.Cylinder ? "OutlineCylinder" : null;
-            if (outlineMesh != null)
-            {
-                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(ToonLookSetup.Folder + "/" + outlineMesh + ".asset");
-                if (mesh != null) obj.GetComponent<MeshFilter>().sharedMesh = mesh;
-            }
-            var renderer = obj.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            return obj.transform;
-        }
 
         // ---- 2. Wood grain at real-desk fineness ---------------------------------------------------
 
