@@ -18741,10 +18741,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsReversi.Walk.MiniatureLens
   board: {fileID: 266304605}
   heightKept: 4
+  lensFalloff: 0.12
   margin: 1
   nearFalloff: 7
   farFalloff: 7
-  belowFalloff: 24
+  belowFalloff: 18
+  aboveKept: 4
+  aboveFalloff: 10
   tableOffset: 0.02
   strength: 1
   spread: 3

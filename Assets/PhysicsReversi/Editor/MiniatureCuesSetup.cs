@@ -168,10 +168,10 @@ namespace PhysicsReversi.Editor
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(FloorPath));
             material.SetTextureScale("_BaseMap", new Vector2(size.x / FloorTileWorld, size.z / FloorTileWorld));
             EditorUtility.SetDirty(material);
-            // The floor 12 units below the table only half softens now (it used to be fully blurred 3 below),
-            // so the boards and their joints read as floorboards.
+            // The floor, 12 units below the table, softens about two thirds of the way (into the wide blur a
+            // little) instead of all the way, so the boards still read as floorboards, out of focus.
             var lens = Object.FindAnyObjectByType<MiniatureLens>();
-            if (lens != null) { Undo.RecordObject(lens, "Add floorboards"); lens.belowFalloff = 24f; }
+            if (lens != null) { Undo.RecordObject(lens, "Add floorboards"); lens.belowFalloff = 18f; }
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
             Debug.Log("Floorboards on " + material.name + "; the rug is gone.");
         }
