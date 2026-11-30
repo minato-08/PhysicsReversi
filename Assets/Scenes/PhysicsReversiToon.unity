@@ -37486,6 +37486,7 @@ MonoBehaviour:
   fadeHeight: 5
   amount: 0.7
   softness: 0.3
+  liftedSoftness: 0.8
   raised:
   - m_Center: {x: -16.45, y: -0.42000002, z: 0}
     m_Extent: {x: 0.45, y: 0.08, z: 16.9}
@@ -37499,8 +37500,7 @@ MonoBehaviour:
   heldAmount: 0.6
   heldSoftness: 0.3
   heldScale: 1
-  figureSize: {x: 1.1, y: 0.95}
-  figureAmount: 0.9
+  figuresCastShadows: 0
 --- !u!4 &1908874362
 Transform:
   m_ObjectHideFlags: 0
