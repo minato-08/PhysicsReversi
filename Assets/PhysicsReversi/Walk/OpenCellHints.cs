@@ -13,7 +13,7 @@ namespace PhysicsReversi.Walk
         [Tooltip("Found in the scene when empty.")]
         public WalkPlayer[] players;
         [Tooltip("Opacity of the fill at the brightest point of a blink.")]
-        [Range(0, 1)] public float alpha = .6f;
+        [Range(0, 1)] public float alpha = .35f;
         [Tooltip("Opacity at the dimmest point, as a share of Alpha.")]
         [Range(0, 1)] public float dimmest = .3f;
         [Tooltip("Blinks per second. 0 for steady.")]

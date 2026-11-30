@@ -169,11 +169,11 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Centered Distance | Require Centeredのとき、確定できる中心からの距離。辺の中点が0.5。石の半径は約0.33 | マス | 0.2 | 0.2 |
 | Hand Placed Only | 試している機能。オンにすると、手で置いた石（短く押して置いた石と、投げた石）だけが確定する。体や別の石に押されて別のマスへ移った石は、もう一度手で置くまで確定しない。押されても同じマスに留まった石は、手で置いた石のまま。初期配置の石は手で置いた扱い。捕獲を起こした並びの両端は、これまでどおりその場で確定する | — | オン（トゥーン版） | オフ |
 | Require Rival Neighbor | 試している機能。オンにすると、相手の石の隣（斜めを含む）のマスにある石だけが確定する。相手の石は、盤に認識されていれば確定していなくても数える。石を持っている間、持ち石の真下のマスが置けるなら`Open Cell Hints`が黄色で点滅させる | — | オン（トゥーン版） | オフ |
-| Open Cell Hints: Alpha | Require Rival Neighborのとき、持っている石の真下の置けるマスを黄色で塗る、点滅のいちばん明るいときの不透明度 | 0〜1 | 0.6 | 0.6 |
+| Open Cell Hints: Alpha | Require Rival Neighborのとき、持っている石の真下の置けるマスを黄色で塗る、点滅のいちばん明るいときの不透明度 | 0〜1 | 0.35 | 0.35 |
 | Open Cell Hints: Dimmest | 点滅のいちばん暗いときの不透明度（Alphaに対する割合） | 0〜1 | 0.3 | 0.3 |
 | Open Cell Hints: Blinks Per Second | 1秒あたりの点滅の回数。0で点滅しない | 回 | 2.5 | 2.5 |
 | Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。「ここに落ちる」という印 | — | オン | オン |
-| Contact Shadows: Held Amount / Held Softness / Held Scale | 持っている石の影の濃さ、縁のぼかし（0でくっきり）、石に対する大きさ（1で落ちる位置ちょうど） | — | 0.75 / 0 / 1 | 0.75 / 0 / 1 |
+| Contact Shadows: Held Amount / Held Softness / Held Scale | 持っている石の影の濃さ、縁のぼかし（石の縁から外へぼける。0でくっきり）、石に対する大きさ（1で落ちる位置ちょうど） | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
 
 確定しない理由は、石のInspectorの`Recognition`に出ます。`pushed in`は押されて入った石、`off the middle`は中心から離れすぎた石、`no rival beside it`は隣に相手の石がない石です。
 

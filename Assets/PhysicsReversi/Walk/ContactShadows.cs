@@ -29,8 +29,8 @@ namespace PhysicsReversi.Walk
         [Tooltip("A held stone's shadow falls straight down, full size and crisp, to show where it would land (2026-11-30). Off: it slides along the sun and fades with height like any lifted stone.")]
         public bool heldStraightDown = true;
         [Range(0, 1)] public float heldAmount = .75f;
-        [Tooltip("0 is a sharp edge: the outline of where the stone would land.")]
-        [Range(0, .8f)] public float heldSoftness = 0;
+        [Tooltip("The soft band starts at the stone's edge and fades outward, so the solid part stays where the stone would land. 0 is a sharp edge.")]
+        [Range(0, .8f)] public float heldSoftness = .3f;
         [Tooltip("The held stone's shadow against the stone's own size. 1 is exactly where it would land.")]
         [Range(.5f, 1.6f)] public float heldScale = 1;
         [Header("Player figures")]
