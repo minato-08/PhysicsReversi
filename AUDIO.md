@@ -6,7 +6,7 @@
 
 ## 組み込みの仕組み
 
-2026-11-28に、`grab`、`hit`、`place`を組み込んだ。
+2026-11-28に、`grab`、`hit`、`place`を組み込んだ。2026-11-30に、`flip`、`throw`、`countdown_go`、`timeup`を組み込んだ。
 
 - 音を鳴らすのは`GameAudio`（`Assets/PhysicsReversi/Walk/`）。Playを始めると自動で作られるので、シーンに置く必要はない。`CarryAuthority`のあるシーンならどれでも鳴る。音が見た目やルールを変えることはない。
 - 鳴らす音の一覧は`Assets/PhysicsReversi/Resources/GameSounds.asset`。`Audio/`フォルダにファイルを置く、名前を変える、消す、のどれでも一覧が自動で更新される（`GameSoundsImport`）。メニュー`Physics Reversi/Audio/Refresh Game Sounds`でも更新できる。`hit_1`、`hit_2`のように番号を付けたファイルは、同じ音の種類として扱い、ランダムに使い分ける。同じものは2回続けない。ファイルのない音は鳴らないだけ。
@@ -19,6 +19,14 @@
 | `grab` | `grab.ogg` | 0.65 |
 | `hit` | `hit_1`〜`hit_4.ogg` | 0.45 |
 | `place` | `hit`と同じ | 0.8 |
+| `flip` | `flip.mp3` | 0.8 |
+| `throw` | `throw.mp3` | 0.8 |
+| `countdown_go` | `countdown_go.ogg` | 0.8 |
+| `timeup` | `timeup.mp3` | 0.8 |
+
+- `flip`は、捕獲で石が裏返り始めるたびに1回（`CarryStone.FlipStarted`）。`throw`は、溜めた石を投げた瞬間（`CarryAuthority.StoneThrown`）。
+- `countdown_go`と`timeup`は、`WalkMatch`の段階を毎フレーム読んで鳴らす。この2つは、ピッチと音量を揺らさず、左右にも振らない。`countdown_go`は、Play開始直後の重いフレームが過ぎてから、カウントダウンの経過時間の位置から鳴らし始め、画面の数字から0.15秒以上ずれたら位置を合わせ直す。音は実時間で進み、カウントダウンはゲーム内の時間で進むので、読み込み直後には2.6秒ずれた（エディタで測った）。`timeup`は、時間切れの瞬間。
+- `charge`はまだ素材がない。
 
 ## 優先度
 
@@ -44,8 +52,7 @@
 
 | ファイル名 | 優先度 | 鳴る場面 | 求める音 |
 |---|---|---|---|
-| `countdown` | 必須 | 始まる前の「3」「2」「1」 | 「ピッ」。短い電子音。3回鳴る |
-| `go` | 必須 | 「GO!」で対局が始まる瞬間 | 「ピーッ」か、短いホイッスル。`countdown`と同じ系統で、より長く高い音 |
+| `countdown_go` | 必須 | カウントダウンの始まりに1回 | 「3」「2」「1」「GO!」を1つにしたファイル。1秒ごとに鳴り、4つ目（3秒の位置）が「GO!」に合う。カウントダウンの秒数（`countdownSeconds`、3）を変えるとずれる |
 | `hurry` | あると良い | 残り10秒（1秒ごと） | 「チッ」。時計の秒針のような小さい音 |
 | `timeup` | 必須 | 時間切れ | 終了のホイッスルか、ブザー。2〜3回鳴るものでもよい |
 | `win` | 必須 | 勝敗の発表 | 3秒前後の短い勝利のジングル。明るいファンファーレ |
@@ -72,4 +79,5 @@
 | ファイル名 | 出どころ | クレジット |
 |---|---|---|
 | `grab.ogg` | 未記入 | |
+| `flip.mp3`、`throw.mp3`、`timeup.mp3`、`countdown_go.ogg` | 未記入 | |
 | `hit_1`〜`hit_4.ogg` | 未記入 | |

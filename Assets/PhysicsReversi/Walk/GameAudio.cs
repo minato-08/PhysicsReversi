@@ -13,6 +13,13 @@ namespace PhysicsReversi.Walk
         static GameAudio instance;
         GameSounds sounds;
         CarryAuthority authority;
+        WalkMatch match;
+        // The match phase last heard, so each one sounds once; null until the first Update after a load.
+        WalkMatch.Phase? heardPhase;
+        // The voice playing countdown_go, kept in step with the countdown on screen while it runs.
+        AudioSource countdownVoice;
+        bool countdownPending;
+        int steadyFrames;
         AudioSource[] voices;
         int nextVoice;
         readonly Dictionary<string, int> lastClip = new Dictionary<string, int>();
@@ -33,12 +40,14 @@ namespace PhysicsReversi.Walk
         {
             SceneManager.sceneLoaded += OnSceneLoaded;
             CarryStone.Impacted += OnImpact;
+            CarryStone.FlipStarted += OnFlip;
         }
         void Start() => Attach();
         void OnDestroy()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             CarryStone.Impacted -= OnImpact;
+            CarryStone.FlipStarted -= OnFlip;
             Detach();
             if (instance == this) instance = null;
         }
@@ -47,15 +56,42 @@ namespace PhysicsReversi.Walk
         void Attach()
         {
             authority = FindAnyObjectByType<CarryAuthority>();
-            if (authority != null) authority.StoneGrabbed += OnGrabbed;
+            if (authority != null) { authority.StoneGrabbed += OnGrabbed; authority.StoneThrown += OnThrown; }
+            match = FindAnyObjectByType<WalkMatch>();
+            heardPhase = null;
         }
         void Detach()
         {
-            if (authority != null) authority.StoneGrabbed -= OnGrabbed;
-            authority = null;
+            if (authority != null) { authority.StoneGrabbed -= OnGrabbed; authority.StoneThrown -= OnThrown; }
+            authority = null; match = null;
         }
 
         void OnGrabbed(WalkPlayer player, CarryStone stone) => Play("grab", stone.transform.position, 1);
+        void OnThrown(WalkPlayer player, CarryStone stone, float speed) => Play("throw", stone.transform.position, 1);
+        // Each stone of a capture starts its turn a little after the last, so these come in a quick run.
+        void OnFlip(CarryStone stone) { if (stone != null) Play("flip", stone.transform.position, 1); }
+
+        // The match is read, not listened to: it may start its countdown before this is attached.
+        void Update()
+        {
+            if (match == null) return;
+            // Audio runs on the clock on the wall and the countdown on game time, which stalls in the
+            // long frames right after a scene loads (2.6 s apart, measured in the editor). So the sound
+            // waits for a few ordinary frames, then starts where the countdown is; and if it still
+            // drifts, it is pulled back in step.
+            steadyFrames = Time.unscaledDeltaTime < Time.maximumDeltaTime * .9f ? steadyFrames + 1 : 0;
+            if (match.Current == WalkMatch.Phase.Countdown)
+            {
+                if (countdownPending && steadyFrames >= 3) { countdownPending = false; countdownVoice = PlaySteady("countdown_go", match.PhaseTime); }
+                else if (countdownVoice != null && countdownVoice.isPlaying && match.PhaseTime < countdownVoice.clip.length
+                    && Mathf.Abs(countdownVoice.time - match.PhaseTime) > .15f)
+                    countdownVoice.time = match.PhaseTime;
+            }
+            if (heardPhase == match.Current) return;
+            heardPhase = match.Current;
+            countdownPending = match.Current == WalkMatch.Phase.Countdown && match.countdownSeconds > 0;
+            if (match.Current == WalkMatch.Phase.Settling) PlaySteady("timeup", 0);
+        }
 
         void OnImpact(CarryStone stone, Collision collision)
         {
@@ -110,6 +146,23 @@ namespace PhysicsReversi.Walk
             voice.pitch = 1 + Random.Range(-sounds.pitchJitter, sounds.pitchJitter);
             voice.panStereo = Pan(at);
             voice.Play();
+        }
+
+        // The match's own sounds: in the middle, and never shifted in pitch, which would also stretch
+        // countdown_go away from the countdown on screen. from is where in the file to begin (seconds).
+        AudioSource PlaySteady(string soundName, float from)
+        {
+            if (sounds == null) return null;
+            var sound = sounds.Find(soundName);
+            var clips = sounds.Clips(sound);
+            if (clips == null || clips.Length == 0) return null;
+            var clip = clips[Random.Range(0, clips.Length)];
+            if (clip == null || from >= clip.length) return null;
+            var voice = Voice();
+            voice.clip = clip; voice.volume = sound.volume; voice.pitch = 1; voice.panStereo = 0;
+            voice.time = Mathf.Max(0, from);
+            voice.Play();
+            return voice;
         }
 
         float Pan(Vector3 at)
