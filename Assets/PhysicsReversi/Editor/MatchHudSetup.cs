@@ -199,14 +199,14 @@ namespace PhysicsReversi.Editor
             var second = Row(group, "Grab", black);
             if (black)
             {
-                foreach (var k in move) Key(first, k);
+                Cluster(first, move);
                 Word(first, "/"); Word(first, "Stick  Move");
                 Key(second, grab); Word(second, "/"); Pad(second); Word(second, "Grab · Tap to place · Hold to throw");
             }
             else
             {
                 Word(first, "Move  Stick"); Word(first, "/");
-                foreach (var k in move) Key(first, k);
+                Cluster(first, move);
                 Word(second, "Grab · Tap to place · Hold to throw"); Pad(second); Word(second, "/"); Key(second, grab);
             }
         }
@@ -415,8 +415,20 @@ namespace PhysicsReversi.Editor
             return row;
         }
 
+        // The four movement keys as they sit on a keyboard: the top one over the middle of the three
+        // below, a quarter key to the left (the rows are staggered). keys: top, then left, middle, right.
+        static void Cluster(Transform parent, string[] keys)
+        {
+            const float w = 26, h = 28, gap = 4, step = w + gap;
+            var cluster = Node(parent, "Keys " + string.Concat(keys), new Vector2(.5f, .5f), Vector2.zero, new Vector2(3 * w + 2 * gap, 2 * h + 3));
+            Sized(cluster, 3 * w + 2 * gap, 2 * h + 3);
+            float top = (h + 3) * .5f;
+            Key(cluster, keys[0]).anchoredPosition = new Vector2(-step * .25f, top);
+            for (int i = 0; i < 3; i++) Key(cluster, keys[i + 1]).anchoredPosition = new Vector2((i - 1) * step, -top);
+        }
+
         // A key cap: a plum frame, thicker at the bottom, around a milk face with the letter.
-        static void Key(Transform parent, string letter)
+        static RectTransform Key(Transform parent, string letter)
         {
             var key = Node(parent, "Key " + letter, new Vector2(.5f, .5f), Vector2.zero, new Vector2(26, 28));
             Sized(key, 26, 28);
@@ -426,6 +438,7 @@ namespace PhysicsReversi.Editor
             Rounded(face, Milk, 4);
             var text = Text(face, "Letter", letter, 15, Plum, plain, TextAlignmentOptions.Center);
             Stretch(text.rectTransform, 0, 0);
+            return key;
         }
 
         // The gamepad's south button.
