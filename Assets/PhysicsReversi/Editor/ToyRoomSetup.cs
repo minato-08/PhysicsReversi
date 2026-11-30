@@ -7,7 +7,7 @@ using PhysicsReversi.Walk;
 namespace PhysicsReversi.Editor
 {
     // Dresses the space around the board as a desk in a child's room (ART.md "まわりの飾り"):
-    // an apron and legs under the existing table top, a wooden floor and a rug below, and three
+    // an apron and legs under the existing table top, a wooden floor below, and three
     // toys on the free corners of the top. Decor only: nothing here has a collider. Running it
     // again rebuilds the "Toy Room" group from scratch.
     public static class ToyRoomSetup
@@ -32,7 +32,6 @@ namespace PhysicsReversi.Editor
 
             var edge = ToonLookSetup.Toon(shader, "ToonTableEdge", Palette.TableEdge, 0f);
             var floor = ToonLookSetup.Toon(shader, "ToonRoomFloor", Palette.RoomFloor, 0f);
-            var rug = ToonLookSetup.Toon(shader, "ToonRug", Palette.Rug, 0f);
             var coral = ToonLookSetup.Toon(shader, "ToonPlayerBlack", Palette.PlayerBlack, 2.5f);
             var sky = ToonLookSetup.Toon(shader, "ToonPlayerWhite", Palette.PlayerWhite, 2.5f);
             var accent = ToonLookSetup.Toon(shader, "ToonAccent", Palette.Accent, 2f);
@@ -55,31 +54,16 @@ namespace PhysicsReversi.Editor
                     float legTop = underY - 1.2f, height = legTop - roomY;
                     Part("Leg", PrimitiveType.Cylinder, group.transform, new Vector3(b.center.x + sx * (hx - 2.5f), roomY + height / 2, b.center.z + sz * (hz - 2.5f)), new Vector3(2.2f, height / 2, 2.2f), edge);
                 }
-            // Room: a wide wooden floor and a rug a little larger than the table.
+            // Room: a wide wooden floor. Its boards (texture and tiling) come from Add Floorboards
+            // (MiniatureCuesSetup); the rug that lay under the table was taken out on 2026-12-01.
             Part("Room Floor", PrimitiveType.Cube, group.transform, new Vector3(b.center.x - 10, roomY - .5f, b.center.z), new Vector3(170, 1, 190), floor, false);
-            Part("Rug", PrimitiveType.Cube, group.transform, new Vector3(b.center.x, roomY + .03f, b.center.z), new Vector3(hx * 2 + 22, .06f, hz * 2 + 26), rug, false);
 
-            // Toys on the free corners of the top, beyond the board and the reserves.
-            float far = b.center.x - hx + 3.2f, near = b.center.x + hx - 3.2f;
-            float left = b.center.z - hz + 3.2f, right = b.center.z + hz - 3.2f;
-            var blocks = Empty("Blocks", group.transform, new Vector3(far, topY, left), 18);
-            Part("Block", PrimitiveType.Cube, blocks, new Vector3(0, 1.1f, 0), Vector3.one * 2.2f, coral);
-            Part("Block", PrimitiveType.Cube, blocks, new Vector3(.15f, 3.3f, -.1f), Vector3.one * 2.2f, accent, true, 14);
-            Part("Block", PrimitiveType.Cube, blocks, new Vector3(-.1f, 5.5f, .1f), Vector3.one * 2.2f, mint, true, -9);
+            // A ball on the far right corner of the top, beyond the board and the reserves. The other toys on
+            // the top (lettered blocks, a die, a notepad and crayons) are built with detail by Add Desk Things
+            // (MiniatureCuesSetup, DeskProps) since 2026-12-01.
+            float far = b.center.x - hx + 3.2f, right = b.center.z + hz - 3.2f;
             var ball = Empty("Ball", group.transform, new Vector3(far + .5f, topY, right), 0);
             Part("Ball", PrimitiveType.Sphere, ball, new Vector3(0, 1.3f, 0), Vector3.one * 2.6f, sky);
-            var die = Empty("Die", group.transform, new Vector3(near, topY, right), 27);
-            Part("Cube", PrimitiveType.Cube, die, new Vector3(0, .9f, 0), Vector3.one * 1.8f, milk);
-            // Five pips on the face that looks up.
-            foreach (var p in new[] { new Vector2(0, 0), new Vector2(-.5f, -.5f), new Vector2(.5f, .5f), new Vector2(-.5f, .5f), new Vector2(.5f, -.5f) })
-                Part("Pip", PrimitiveType.Sphere, die, new Vector3(p.x, 1.8f, p.y), new Vector3(.32f, .08f, .32f), ink, false);
-
-            // A notebook and two crayons on the near left corner of the top.
-            var notes = Empty("Notebook", group.transform, new Vector3(near, topY, left + .3f), -14);
-            Part("Cover", PrimitiveType.Cube, notes, new Vector3(0, .15f, 0), new Vector3(3.4f, .3f, 4.4f), sky);
-            Part("Pages", PrimitiveType.Cube, notes, new Vector3(.08f, .2f, .06f), new Vector3(3.2f, .26f, 4.3f), milk, false);
-            Part("Crayon", PrimitiveType.Cylinder, group.transform, new Vector3(near - 2.6f, topY + .25f, left + 4.2f), new Vector3(.5f, 1.6f, .5f), coral, true, 0, new Vector3(0, 35, 90));
-            Part("Crayon", PrimitiveType.Cylinder, group.transform, new Vector3(near - 1.2f, topY + .25f, left + 5.4f), new Vector3(.5f, 1.6f, .5f), mint, true, 0, new Vector3(0, 70, 90));
 
             // The far wall, with a window the sun comes through (the key light shines from this side).
             // The wall faces away from the sun; extra ambient keeps it a soft cream instead of a dark band.

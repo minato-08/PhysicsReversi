@@ -33,8 +33,11 @@ Shader "PhysicsReversi/GroundShadow"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ToonShadows.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShadowTint;
@@ -78,6 +81,11 @@ Shader "PhysicsReversi/GroundShadow"
                 float r = length(local.xz) * 2;
                 float edge = max(max(fwidth(r), 1e-4), _Softness);
                 half inside = 1 - smoothstep(1 - edge, 1, r);
+                clip(inside - 0.001);
+
+                // Where the sun's real shadow already falls (a figure's body), this one stays out,
+                // so the two do not stack into a darker double shadow (2026-11-30).
+                inside *= ToonShadow(world, GetMainLight().direction);
                 clip(inside - 0.001);
 
                 half3 multiply = lerp(half3(1, 1, 1), _ShadowTint.rgb, _Amount * inside);

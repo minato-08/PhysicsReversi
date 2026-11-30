@@ -9,7 +9,14 @@ namespace PhysicsReversi.Walk
     // round runs. The winner is decided by the stones recognized on the board once it has settled.
     public sealed class WalkMatch : MonoBehaviour
     {
-        public enum Phase { Countdown, Playing, Settling, Finished }
+        public enum Phase { Title, Countdown, Playing, Settling, Finished }
+
+        [Tooltip("Open on a title that waits for a button, before the first countdown. Play again skips it.")]
+        public bool showTitle;
+        // Set once the title has been passed; a restart (the scene loaded again) goes straight to the countdown.
+        static bool titlePassed;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetTitle() => titlePassed = false;
 
         public WalkBoardRecognition recognition;
         [Tooltip("Turned off outside the round, so nobody can move or grab.")]
@@ -24,25 +31,33 @@ namespace PhysicsReversi.Walk
         [Min(0)] public float maxSettleSeconds = 4;
         [Tooltip("The result stays this long before a button can start the next match.")]
         [Min(0)] public float restartLockSeconds = 1;
+        [Tooltip("When set, the next match can be started only once the counted stones have been stacked.")]
+        public ResultStacker stacker;
         public Text timerText;
         public Text bannerText;
         public Text hintText;
         public string restartHint = "Press F / H / A to play again";
 
         public Phase Current { get; private set; }
-        public float Remaining => Current == Phase.Countdown ? matchSeconds
+        public float Remaining => Current == Phase.Countdown || Current == Phase.Title ? matchSeconds
             : Current == Phase.Playing ? Mathf.Max(0, matchSeconds - phaseTime) : 0;
+        // Seconds since the current phase began; the HUD times its countdown and result from it.
+        public float PhaseTime => phaseTime;
         public int BlackCount { get; private set; }
         public int WhiteCount { get; private set; }
         float phaseTime;
 
-        void Start() => Enter(countdownSeconds > 0 ? Phase.Countdown : Phase.Playing);
+        void Start() => Enter(showTitle && !titlePassed ? Phase.Title : FirstPhase);
+        Phase FirstPhase => countdownSeconds > 0 ? Phase.Countdown : Phase.Playing;
 
         void Update()
         {
             phaseTime += Time.deltaTime;
             switch (Current)
             {
+                case Phase.Title:
+                    if (RestartPressed()) { titlePassed = true; Enter(FirstPhase); }
+                    break;
                 case Phase.Countdown:
                     SetText(bannerText, Mathf.CeilToInt(countdownSeconds - phaseTime).ToString());
                     if (phaseTime >= countdownSeconds) Enter(Phase.Playing);
@@ -56,7 +71,7 @@ namespace PhysicsReversi.Walk
                     if ((phaseTime >= settleSeconds && !AnyMoving()) || phaseTime >= maxSettleSeconds) Enter(Phase.Finished);
                     break;
                 case Phase.Finished:
-                    if (phaseTime >= restartLockSeconds)
+                    if (phaseTime >= restartLockSeconds && (stacker == null || stacker.Done))
                     {
                         SetText(hintText, restartHint);
                         // Reloading rebuilds the board, the reserves and both players as authored.

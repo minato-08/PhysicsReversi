@@ -2,7 +2,7 @@
 
 物理演算で石を扱うリバーシのUnity試作です。2人のプレイヤーが1台のPC、1つの画面で同時に歩き回り、石を掴んで運び、盤に置きます。石は表が黒、裏が白の両面で、**いま上を向いている面**がその石の所属になります。手番はありません。黒と白は同時に動きます。
 
-Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets/Scenes/PhysicsReversiWalkFlat.unity`で、盤は平面です（「平面版のシーン」を参照）。マスがお椀型のシーン`Assets/Scenes/PhysicsReversiWalk.unity`も残してあります。ただし、2026-10-06に盤を平面と決めたので、お椀型のシーンは今後使わず、更新もしません。
+Unity 6、URP、Input Systemを使っています。2026-12-01から、使うシーンはトゥーン版の`Assets/Scenes/PhysicsReversiToon.unity`だけで、ビルド一覧にもトゥーン版だけを入れています。トゥーン版は平面版`Assets/Scenes/PhysicsReversiWalkFlat.unity`の複製から作ったので、下の「平面版のシーン」の作りを引き継いでいます。盤は平面です。石の厚さは、トゥーン版だけ0.5を試しています（メニュー`Set Toon Stone Thickness (Trial)`。プレハブと平面版は0.36のまま）。マスがお椀型のシーン`Assets/Scenes/PhysicsReversiWalk.unity`も残してあります。ただし、2026-10-06に盤を平面と決めたので、お椀型のシーンは今後使わず、更新もしません。
 
 この文書には、お椀型のシーンの説明がまだ残っています。「盤と石の物理」の節は、お椀型のシーンの作りと、そこで測った値です。平面に決めた理由の記録として残しています。
 
@@ -35,7 +35,7 @@ Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets
 
 持った石は、プレイヤーの正面に、腕の長さだけ離れて浮きます。腕の長さは`Carry point`までの水平距離で、いまは2.1です。プレイヤーが向きを変えると、石は体の周りを回り込んで正面へ来ます。体を横切ることはありません。
 
-石は手の位置へ遅れなく動き、バネでつながれたような伸び縮みはしません。掴んだ直後だけは、石が手元へ寄ってくる動きになります。寄ってくる速さを決めるのは、Walk Playerの`Carry Follow Speed`と`Max Carry Speed`です。
+石は手の位置へ遅れなく動き、バネでつながれたような伸び縮みはしません。掴んだ直後だけは、石が弧を描いて手元へ持ち上がります。かかる時間と弧の高さは、`Player Tuning`の`Lift Seconds`と`Lift Arc`で決まります。
 
 持っている石が何かに阻まれて付いてこられないときは、プレイヤーの動きも制限されます。プレイヤーは石との距離を、腕の長さから0.4を超えて縮めることも広げることもできません。
 
@@ -123,7 +123,7 @@ Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets
 
 ### 床の端
 
-プレイヤーは床の外へ出られません。床の縁で止まり、縁に沿っては歩けます。範囲はWalk Playerの`Walkable Area`（床の当たり判定）で決まり、メニュー`Keep Players On Table`が設定します。石は床から落ちます（次の節）。
+プレイヤーは床の外へ出られません。床の縁で止まり、縁に沿っては歩けます。範囲は`Player Tuning`の`Walkable Area`（床の当たり判定）で決まり、メニュー`Keep Players On Table`が設定します。石は床から落ちます（次の節）。
 
 ### 床から落ちた石
 
@@ -142,7 +142,8 @@ Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets
 3. 時間切れで「TIME UP」になり、操作が止まります。そのとき持っていた石は、持ち主の正面に落ちます。溜めていても投げにはならず、置いた石と同じに扱うので、落ちた石が挟めば裏返ります。
 4. 盤の上で動いている石（滑っている石、反転中の石）がなくなるまで待ちます。待つのは最短`Settle Seconds`（1.5秒）、最長`Max Settle Seconds`（4秒）です。
 5. 盤に認識されている石を数え、勝敗と石数を出します。確定しているかどうかは問いません。
-6. 1秒たつと、F、H、Enter、Space、ゲームパッドのA（下のボタン）かStartで、シーンを読み込み直して次の1局を始めます。
+6. トゥーン版のシーンでは、数えた石が、黒と白が交互に1枚ずつ盤の中央の2つの山へ飛んで積み上がります。山の上の数字が積むたびに増え、積み終わると勝った山に「WIN!」が出ます。積み上げの間は、盤の認識と捕獲を止めています（`Result Stacker`）。
+7. 1秒たち、積み上げが終わっていれば、F、H、Enter、Space、ゲームパッドのA（下のボタン）かStartで、シーンを読み込み直して次の1局を始めます。
 
 | 項目 | 内容 | 初期値 |
 |---|---|---|
@@ -299,123 +300,9 @@ Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets
 - どの石が確定しているかが、遠目に分かりません。石そのものの見た目は、確定しても変わりません。
 - 盤上の石が増えると、動きにくくなります。プレイヤーは石に登れず、確定した石は体で押しのけられません。
 
-### 平面版で調整する場所
-
-| 調整する対象 | 場所 |
-|---|---|
-| 摩擦 | `WalkAssets/ContactFlat.physicMaterial` |
-| 体で押す強さ | プレイヤーのWalk Playerの`Push Strength` |
-| 構えと投げ | `Rules and local input`のCarry Authorityの`Ready and throw` |
-| 溜めの表示 | `Play HUD`のAim Hudの`Charged Edge`、`Charged Width` |
-| 固定の強さ | `Rules and local input`のWalk Board Recognitionの`Confirmed stones` |
-| プレイヤーの当たりと登れる段差 | プレイヤーのCharacter Controllerの`Radius`、`Step Offset` |
-
-`Ready and throw`の項目は次のとおりです。
-
-| 項目 | 内容 |
-|---|---|
-| Allow Throw | オフにすると、お椀型のシーンと同じく、押すとすぐ置く |
-| Tap Seconds | この値より短く押すと、置くだけになる |
-| Charge Seconds | 溜めが最大になるまでの時間 |
-| Min / Max Throw Speed | 溜めなし、溜め最大のときの投げる速さ |
-| Ready Height | 構えた石の高さ（持ち主の位置から石の中心まで） |
-| Ready Force | 構えた石を引く力の上限。持ち石で押す強さになる |
-| Ready Weight | 構えた石を、元の重さの何倍のものとして扱うか（初期値0.025）。小さいほど動き出しが速く、当たりが柔らかくなる。押す強さは変わらない |
-
-`Confirmed stones`の項目は次のとおりです。
-
-| 項目 | 内容 |
-|---|---|
-| Hold Multiplier | 中央に置かれた確定石の重さの倍率。1にすると、固定の強さが無効になる |
-| Full Hold Distance | マスの中心からこの距離（マス単位）までは、固定が最大 |
-| Zero Hold Distance | この距離（マス単位）で、固定が0。辺の中点が0.5 |
-
 ## 調整する場所
 
-保存する変更は、Playを止めてから行ってください。摩擦、石の重さ、お椀の形は「盤と石の物理」を参照してください。
-
-### `Rules and local input`のCarry Authority
-
-| 項目 | 内容 |
-|---|---|
-| Reach | 掴める距離（プレイヤーから石の中心まで） |
-| Fall Depth | 盤よりこの値以上低くなった石を予備へ戻す（初期値10m） |
-| Slot Clearance | 予備の置き場所が埋まっているとみなす距離 |
-| Allow Placed Stone Pickup / Allow Opponent Stone Pickup / Lock Confirmed Stones | 掴める石の範囲を変えるスイッチ（「掴める石」を参照） |
-| Turn Held Stone To Holder Color | 掴んだ石を、持ち主の色が上になるよう回すかどうか |
-
-### `Rules and local input`のWalk Board Recognition
-
-| 項目 | 内容 |
-|---|---|
-| Update Interval | 認識の間隔 |
-| Minimum Overlap | マスと認めるのに必要な重なりの割合 |
-| Boundary Tolerance | 重なりが1位のマスと2位のマスの差がこの値未満なら、境界上として除外する |
-| Edge Face Tolerance | 横向きとみなす範囲 |
-| Confirm Seconds | 同じマスに認識され続けて、確定するまでの時間 |
-| Loosen Seconds | 確定した石がマスから外れ続けて、未確定に戻るまでの時間 |
-| Confirmed Mark | 確定した石のマスの印の色（アルファが濃さ） |
-
-認識されたマスの印の色と濃さは、マテリアル`WalkAssets/RecognitionRing.mat`で変えられます。このほか、Play中の黒白の認識数と、確定した石の数（`Confirmed Stones`）を確認できます。
-
-### `Rules and local input`のWalk Capture Controller
-
-| 項目 | 内容 |
-|---|---|
-| Flip Duration | 反転動作の時間（コード上の初期値は1.2秒、現在のシーンでは0.61秒） |
-| Flip Height | 反転時の持ち上げ高さ（1.8m） |
-| Capture Axis | 盤を基準にした回転軸 |
-| Line Break Seconds | 並びが崩れたとみなすまでの時間 |
-| Flip Release Grace | 反転終了後、判定に戻すまでの猶予 |
-| Confirm Capturing Stones | 捕獲を起こした並びの両端の石を、その時点で確定させるかどうか。オフにすると、置いた石を確定前に持ち直して、何度でも捕獲に使える |
-
-### 石のCarry Stone
-
-石を選択すると表示される項目です。
-
-| 項目 | 内容 |
-|---|---|
-| Owner Id | 上面から決まる所属（黒1、白2、判定不能0） |
-| Reserve Owner Id | 予備石の持ち主 |
-| Recognition | 認識結果の詳細。確定した石は末尾に`/ confirmed`が付く。平面版では、続けて固定の強さが`hold 82%`のように出る |
-
-### `Rules and local input`のLocal Walk Input
-
-| 項目 | 内容 |
-|---|---|
-| Players | 操作するプレイヤー。1番目が黒（1台目のゲームパッド、WASDとF）、2番目が白（2台目のゲームパッド、IJKLとH） |
-| View | 移動方向の基準になるカメラ |
-| Grab Focus | キャラクターの正面どれだけ先を基準に、掴む石を選ぶか |
-| Stick Dead Zone | スティックの遊び |
-
-### プレイヤーのWalk Player
-
-| 項目 | 内容 |
-|---|---|
-| Move Speed | 移動速度 |
-| Turn Speed | 向きを変える速さ。持った石が体の周りを回り込む速さも、この値で決まる（この値の2倍まで） |
-| Push Strength | 体で石を押す強さ（お椀型は35、平面版は110） |
-| Carry Follow Speed / Max Carry Speed | 掴んだ直後に、石が手元へ寄ってくる速さ。手に収まった後の動きには影響しない |
-
-持った石の位置は、プレイヤーの子`Carry point - adjust hand position`を動かして変えます。プレイヤーからの水平距離が腕の長さ、高さが持つ高さになります。
-
-### プレイヤーのCharacter Controller
-
-`Step Offset`は、登れる段差の高さです。お椀型は0.6、平面版は0.1にしてあります。この値は、石を歩いて押せるかどうかに関わります（「盤と石の物理」を参照）。お椀型のシーンでは盤が床より0.5高いので、0.5より小さくすると盤へ上がれなくなります。
-
-### `Main Camera`
-
-位置、向き、Field of ViewをInspectorで直接変えます。専用のスクリプトはありません。
-
-### `Play HUD`のAim Hud
-
-| 対象 | 項目 |
-|---|---|
-| 掴める石の強調 | 輪郭線の色（`Grab Edge`）、内側の色づき（`Grab Fill`、アルファが濃さ）、線の太さ（`Grab Width`、720pでのピクセル数） |
-| 持っている石の強調 | `Held Edge`、`Held Fill`、`Held Width` |
-| 溜めている石の強調 | `Charged Edge`、`Charged Width`（平面版。溜まるにつれて、持っている石の線がこの色と太さへ近づく） |
-
-石数表示の配置や大きさは、Playを止めてHierarchyの`Score Panel`で編集できます。
+Inspectorで調節できる値の意味、単位、いまの値は、`TUNING.md`にまとめてあります。2人のプレイヤーに共通の値（移動速度、押す強さ、持った石の揺れ、人形の動きなど）は、`Player Tuning`オブジェクトに1組だけ置いてあります。保存する変更は、Playを止めてから行ってください。
 
 ## シーンの組み立て
 
@@ -432,8 +319,33 @@ Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets
 9. Bevel Stone Edgesは任意です。石のメッシュ（`TwoSidedStone.asset`）を、縁を丸めた形に作り直します。シーンは変更しないので、どのシーンを開いていても実行できます。変わるのは見た目だけで、当たり判定は元の円柱のままです。丸みの大きさは`FaceStoneSetup.cs`の`BevelRadius`で変えます。
 10. Create Flat Trial Sceneは、平面版のシーンを、お椀型のシーンの複製から作ります（「平面版のシーン」を参照）。開いているシーンに未保存の変更があるときは、実行しません。
 11. Add Match Flow (Flat)は、平面版のシーンを開いた状態で実行します。カウントダウン、残り時間、結果を出す`Match HUD`を足し、平面版のシーンをビルド一覧の先頭に入れます（「対局の流れ」を参照）。
+12. Build Match HUD (Trial)は、トゥーン版のシーン`PhysicsReversiToon`を開いた状態で実行します。画面のUI（上の石数のバーとタイマー、下の操作の説明、カウントダウン、時間切れ、結果）を`Toon HUD`として作り、結果で石を積み上げる`Result Stacker`を`Match HUD`に足し、古い石数の表示と`Match HUD`の文字を消します。実行し直すと`Toon HUD`を作り直します。見た目の方針は`UI.md`と`ART.md`の「UI」にあります。
 
-どちらのシーンにも、Capture Practiceの石2個が置かれたままです。枠は削除済みです。
+お椀型と平面版のシーンには、Capture Practiceの石2個が置かれたままです。枠は削除済みです。トゥーン版では2026-12-01に外し、盤の上は通常のオセロの初期配置（中央の4マスに白黒2つずつ、白が左上と右下）だけにしました。
+
+## Web（unityroom）向けのビルド
+
+メニュー`Physics Reversi → Apply Web Release Settings (unityroom)`で、Web向けの設定をまとめて入れます（`WebReleaseSettings.cs`、2026-12-01）。unityroomの指定（Development Buildはオフ、Compression FormatはGzip、Decompression Fallbackはオフ）に、Unityのマニュアルが勧める値を足したものです。
+
+| 設定 | 値 | 理由 |
+|---|---|---|
+| Compression Format | Gzip | unityroomの指定 |
+| Decompression Fallback | オフ | unityroomの指定。サーバーが`Content-Encoding: gzip`を付けるので、ブラウザが自分で展開する |
+| Managed Stripping Level | High | 使わないC#のコードを削る。ランタイムのコードに反射は使っていない |
+| IL2CPP Code Generation | Optimize Size | wasmを小さくする |
+| Target WebAssembly 2023 | オン | Chrome 91、Safari 16.4、Firefox 89以降で動く |
+| Enable Exceptions | Explicitly Thrown Only | Noneにすると、例外が1つ起きただけでゲームが止まる。WebAssembly 2023で例外の負担は小さい |
+| Strip Unused Mesh Components | オン | シェーダーが使わない頂点の情報を削る |
+| Splash Screen | オフ（Unityロゴも） | Unity 6から任意。ロゴの画像だけで2.7MBあった |
+| Code Optimization | Disk Size with LTO | `Library/`に保存されるので、PCごとにメニューを実行し直す |
+
+タイトルのフォント（`MPLUSRounded1c SDF`）は、ゲーム名の文字だけを焼き込んだStaticのフォントアセットにしてある。Dynamicのままだと、7文字のために日本語フォントの本体（3.5MB）がビルドに入るため。ゲーム名（`MatchHudSetup.cs`の`GameName`）を変えたら、メニュー`Build Match HUD (Trial)`を実行し直す。焼き込んでいない文字は四角で表示される。
+
+Web向けの品質は、エディタと同じ`PC`（`PC_RPAsset`、MSAA 4倍、描画の解像度1.0、SSAOあり）にしてある（2026-12-01、同じメニューが入れる）。以前の`Mobile`では、MSAAがなく解像度も0.8倍で、輪郭線がギザついていた。
+
+フレームレートは60で頭打ちにしてある（`FrameRateCap.cs`、2026-12-01）。シーンには置かず、Play開始時に自動で動く。何もしないと、エディタやWindowsでは出せるだけ速く、ブラウザでは画面のリフレッシュレート（120や144のモニターもある）で回る。`WalkPlayer`と人形は`Update`で動き、60で調整してあるので、どのPCでも同じ手ざわりにするため。
+
+ブラウザでは、Unityが画面のリフレッシュレートを知ることができず、常に60Hzとみなすので、`targetFrameRate = 60`だけでは120Hzの画面で毎回描いてしまう（M4のMacで約75fpsだった）。そこでWeb版だけ、`Plugins/WebGL/FrameRateCap.jslib`が画面の更新間隔を測り、N回に1回だけ描くように指定する。120Hzなら2回に1回で60fps、60Hzなら毎回、144Hzなら2回に1回で72fps（画面の更新とずらさずに描ける中で、60にいちばん近い）。PC品質でも、1フレームの処理は16.6msに収まっていた。
 
 ## テスト
 

@@ -20,9 +20,9 @@ namespace PhysicsReversi.Editor
         const string ShadowsName = "Contact Shadows";
         const string OldShadowsName = "Stone Shadows"; // the group's name before figures had shadows
 
-        // World units. Must stay below half the stone's thickness (0.18).
-        const float StoneBevel = .13f;
-        const int StoneBevelSteps = 5;
+        // World units. Must stay below half the stone's thickness (ToonStoneThicknessSetup).
+        internal const float StoneBevel = .13f;
+        internal const int StoneBevelSteps = 5;
         // The frame is low enough that a stone sliding off the board passes over it without looking stuck.
         const float FrameWidth = .9f, FrameHeight = .16f;
 
@@ -109,8 +109,7 @@ namespace PhysicsReversi.Editor
             string path = Folder + "/ToonStone.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (mesh == null) { mesh = new Mesh { name = "Toon stone (black top - white bottom)" }; AssetDatabase.CreateAsset(mesh, path); }
-            FaceStoneSetup.Fill(mesh, StoneBevel, StoneBevelSteps);
-            EditorUtility.SetDirty(mesh);
+            ToonStoneThicknessSetup.FillMesh(mesh);
 
             int count = 0;
             foreach (var stone in root.GetComponentsInChildren<CarryStone>(true))
@@ -182,9 +181,10 @@ namespace PhysicsReversi.Editor
         }
 
         // The figures stand on the table: the visual drops by the controller's skin width (the
-        // controller hovers that much above the ground), and only ContactShadows shades under
-        // them. Their real shadow fell away from the feet and made them look afloat (2026-11-25).
-        static void GroundFigures(UnityEngine.SceneManagement.Scene scene)
+        // controller hovers that much above the ground), and ContactShadows shades under them. Their
+        // real shadow alone fell away from the feet and made them look afloat (2026-11-25); since
+        // 2026-11-30 ContactShadows turns it back on at run time, joined to the patch under the feet.
+        internal static void GroundFigures(UnityEngine.SceneManagement.Scene scene)
         {
             foreach (var root in scene.GetRootGameObjects())
                 foreach (var player in root.GetComponentsInChildren<WalkPlayer>(true))

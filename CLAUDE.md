@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 プレイヤーが歩き回り、石を掴んで盤に置く。石の所属は**その時点で上を向いている面の色**で決まり、静止は待たない。
 
-現状の仕様、操作、調整項目は`README.md`（日本語）に、目指す仕様と未確定事項は`SPEC.md`にまとめてある。ルールを変えるときは両方を更新する。
+現状の仕様と操作は`README.md`（日本語）に、Inspectorで調節できる値の説明は`TUNING.md`に、目指す仕様と未確定事項は`SPEC.md`にまとめてある。ルールを変えるときは両方を更新する。
 
 複数のPCから作業するため、`CLAUDE.md`などのコンテキストファイルはコミットしてPushしてよい。`ProjectSettings/ProjectVersion.txt`は、版をそろえ直すとき以外はコミットしない。別のPCも`6000.6.4f1`で開く。
 
@@ -19,8 +19,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 進め方（シーン・コミット・ブランチ）
 
-- **mainは採用した版を置く場所**。mainは直接編集せず、作業はブランチで行う。ブランチは「1つの方針の試み」で、採用すると決めたらmainへマージし、採用しないならマージしない。複数のブランチの内容は混在させない。
-- 採用した版は早めにmainへ入れ、次の作業は新しいmainから分岐する。別の方針を比べたいときは、同じ分岐点からブランチを2本作り、1本だけを採用する。不採用のブランチから一部が欲しくなったら、マージせず、採用したブランチで書き直す。
+- **ブランチは main → develop → 作業ブランチ の3段**（2026-11-25から）。mainは区切りのついた版（公開する版など）を置く場所で、developからだけ入れる。developは採用した作業を集める場所。どちらも直接編集しない。
+- 作業ブランチは、実装内容ごとにdevelopから分岐する（例: `claude/match-ui`）。ブランチは「1つの方針の試み」で、採用すると決めたらdevelopへマージし、採用しないならマージしない。複数のブランチの内容は混在させない。developからmainへのマージは、ユーザーが決める。
+- 採用した版は早めにdevelopへ入れ、次の作業は新しいdevelopから分岐する。別の方針を比べたいときは、同じ分岐点からブランチを2本作り、1本だけを採用する。不採用のブランチから一部が欲しくなったら、マージせず、採用したブランチで書き直す。
 - **シーンは同時に1本のブランチでしか編集しない**。シーンファイルのコンフリクトは手で解決できない。コンフリクトしたら、一方のブランチのシーンを丸ごと採用し、他方のブランチの変更はセットアップメニューを再実行して作り直す。手作業の配置調整は再現できないので注意する。
 - **新しい試みや大幅な変更は、既存シーンを直接編集せず、複製シーンか新規シーンで行う**。採用が決まったら本体のシーンへ反映し、試作シーンは消す。セットアップメニューは、シーン名が`PhysicsReversiWalk`と一致するかを確認している。複製先で使うときは、この条件を直す。
 - **方針が決まった後の古い版は、シーンやスクリプトとして残さず、gitの履歴にだけ残す**。動く状態で残すと、ルール変更のたびに新旧の両方を直すことになる。動かないまま残すと、後で意図が分からなくなる。残すのは、近いうちに開いて操作を比べる予定があるときだけ。お椀型のシーン`PhysicsReversiWalk`は例外で、盤を平面に決めた後も、ユーザーの判断で消さずに残している（2026-10-06）。動く状態を保つ対象ではないので、ルールを変えてもお椀型のシーンは直さない。
@@ -45,6 +46,7 @@ CLIビルドスクリプトやUnity Test Frameworkのテストはない。検証
   - エディタが背面にあると、Playは毎秒約10フレームになる。`WalkPlayer`は`Update`で動くので、歩く、押す、持って回る、が絡む測定は、Play開始後に`UnityEngine.Time.captureFramerate = 60`を設定して行う。設定すると毎秒60フレーム相当で進み、実時間では遅くなる。Playを止めると元に戻る。設定せずに測った「体で押す強さ70」は、実際には何も押せない値だった。
   - スクリプトの初期値を変えても、開いたままのシーンのオブジェクトは、追加された時点の値を持ち続ける。初期値を変えたら、シーンを開き直すか、平面版を作り直してから測る。
 - 見た目、反転の動き、衝突結果は、Playでの手動確認が必要。
+- Web（unityroom）向けの設定は、メニュー`Physics Reversi → Apply Web Release Settings (unityroom)`（`WebReleaseSettings.cs`）で入れる。値と理由は`README.md`の「Web（unityroom）向けのビルド」。Code Optimizationだけは`Library/`に保存されるので、ビルドするPCごとに実行する。エディタからスクリプトでビルドすると、Input Systemが`InputSystem_Actions`をPlayer Settingsの`preloadedAssets`に入れたまま残すことがある。ビルドすると、TMPの動的フォント（`Fredoka SDF`）の中身も書き換わる。どちらもコミットに混ぜない。ビルドでプロジェクト直下にできる`Data/Plugins/lib_burst_generated.*`も同じ。
 
 ## アーキテクチャ
 
@@ -61,15 +63,17 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
 - `RealtimeCaptures`は、現行Walkモードの捕獲判定。配置イベントではなく「ラインの形成」で発火する。ライン単位のラッチで、同じ並びの再発火と、色反転による振動を防ぐ。`Scan`は、発火した並びの両端の石（`capturingEnds`）も返す。
 - `MotionOrigin`は、石の動きの原因を表す。原因は、プレイヤー起因か、反転演出起因かのどちらか。**プレイヤー起因の動きだけが捕獲を起こせる**。捕獲が起きると、同一アクションで動いた石すべての原因を消費済みにする。そのため、反転が新たな捕獲を連鎖させることはない。
 - `StoneConfirmation`は、石1個ぶんの「確定した石」の状態を持つ。石は、同じマスに認識され続けると確定し、そのマスから外れ続けると未確定に戻る。別のマスへ移った場合も外れた扱いで、移った先で数え直す。捕獲の反転中は状態を保つ。`ConfirmNow`は、時間を待たずにその場で確定させる。捕獲を起こした並びの両端に使う。
+- `HandPlacement`は、盤上の石が手で置かれた（置いた・投げた）ままかを持つ。押されても同じマスに留まれば保ち、別のマスへ移ると失う。押された時点でまだ認識されていなければ、その後で最初に認識されたマスを元のマスとみなす。`StoneConfirmation.Tick`の`mayConfirm`がfalseの間は、未確定の石の数えが進まない。
 - `StoneHold`は、確定した石の固定の強さを計算する。マスの中心からの距離（マス単位）から0〜1の強さを出し、重さの倍率に直す。
 - `StoneThrow`は、石を持っているときの1ボタンの解釈を決める。押した長さから、置くだけ（-1）か、投げの溜め（0〜1）かを決め、溜めから投げる速さを出す。
 - `PlacementCaptures`は、配置キュー方式の旧捕獲判定で、全配置を同一スナップショットで評価する。現在は`RulesChecks`からしか呼ばれない。
 
 #### Walk実行層
 
-`Assets/PhysicsReversi/Walk/`にあり、namespaceは`PhysicsReversi.Walk`。本筋のシーンは`Assets/Scenes/PhysicsReversiWalkFlat.unity`で、盤は平面（2026-10-06に決定）。マスがお椀型の`Assets/Scenes/PhysicsReversiWalk.unity`は消さずに残してあるが、使わない。更新も検証もしない。平面版のシーンは、お椀型のシーンの複製から作った。スクリプトは両方のシーンで共有していて、スクリプトの初期値はお椀型のころのまま。平面版のシーンが自分の値を持つ（押す強さ、`allowThrow`、`holdMultiplier`など）。決まっていないルールを試すときは、スイッチを初期状態でオフにしておき、平面版のシーン側で有効にする。
+`Assets/PhysicsReversi/Walk/`にあり、namespaceは`PhysicsReversi.Walk`。**2026-12-01から、使うシーンはトゥーン版の`Assets/Scenes/PhysicsReversiToon.unity`だけ**（ユーザーの判断）。ビルド一覧もトゥーン版だけにした。平面版の`PhysicsReversiWalkFlat.unity`はトゥーン版の複製元で、残してあるが使わない（消すかはユーザーが決める）。以下の平面版の記述は、トゥーン版が引き継いでいる作りの説明として読む。盤は平面（2026-10-06に決定）。マスがお椀型の`Assets/Scenes/PhysicsReversiWalk.unity`は消さずに残してあるが、使わない。更新も検証もしない。平面版のシーンは、お椀型のシーンの複製から作った。スクリプトは両方のシーンで共有していて、スクリプトの初期値はお椀型のころのまま。平面版のシーンが自分の値を持つ（押す強さ、`allowThrow`、`holdMultiplier`など）。決まっていないルールを試すときは、スイッチを初期状態でオフにしておき、平面版のシーン側で有効にする。
 
-- `WalkBoardRecognition`は、`FixedUpdate`で一定間隔ごとに石のメッシュ頂点を盤平面へ投影し、`BoardRules.Recognize`を呼んで`SnapshotUpdated`イベントを出す。静止判定はない。盤に接地している`OnBoard`の石は、動いていても毎回`CarryStone.ReadUpperFace`で`ownerId`を書き換える。盤の`cellWidth`（ワールド単位）は正規化座標へ変換している。認識のたびに全石の`CarryStone.TickConfirmation`を呼び、確定状態を進める。秒数は`confirmSeconds`と`loosenSeconds`。確定した石のマスは、四隅の印を`confirmedMark`の色に変えて示す。マテリアルは共有のままで、色はMaterialPropertyBlockで上書きする。`holdMultiplier`が1より大きいときは、確定した石の重さを`CarryStone.SetHold`で変える。距離の設定は`fullHoldDistance`と`zeroHoldDistance`。`holdMultiplier`が1より大きいのは、平面版のシーンだけ。
+- `WalkBoardRecognition`は、`FixedUpdate`で一定間隔ごとに石のメッシュ頂点を盤平面へ投影し、`BoardRules.Recognize`を呼んで`SnapshotUpdated`イベントを出す。静止判定はない。盤に接地している`OnBoard`の石は、動いていても毎回`CarryStone.ReadUpperFace`で`ownerId`を書き換える。盤の`cellWidth`（ワールド単位）は正規化座標へ変換している。認識のたびに全石の`CarryStone.TickConfirmation`を呼び、確定状態を進める。秒数は`confirmSeconds`と`loosenSeconds`。確定した石のマスは、四隅の印を`confirmedMark`の色に変えて示す。トゥーン版では四隅の印を出さず（`showMarks`オフ）、マスには何も示さない。未確定の石は黄色の縞で分かるため（2026-11-30。マスを明るくする・暗くする案は試してやめた）。マテリアルは共有のままで、色はMaterialPropertyBlockで上書きする。`holdMultiplier`が1より大きいときは、確定した石の重さを`CarryStone.SetHold`で変える。距離の設定は`fullHoldDistance`と`zeroHoldDistance`。`holdMultiplier`が1より大きいのは、平面版のシーンだけ。
+- 試している機能（2026-11-27、トゥーン版だけ）：`WalkBoardRecognition`の`snapToCenter`がオンなら、石が確定した瞬間に`CarryStone.SnapTo`でマスの中央へ物理的に寄せる（反転と同じくプレイヤー以外の動きなので、押された石は捕獲を起こさない）。`uniformHold`がオンなら、確定した石はすべて`holdMultiplier`の重さ。`requireCentered`がオンなら、中心から`centeredDistance`マス以内の石だけが確定する。`handPlacedOnly`がオンなら、手で置いた（置いた・投げた）石だけが確定する。`requireRivalNeighbor`がオンなら、相手の石（認識されている石）の隣、斜めを含む8方向のマスにある石だけが確定し、石を持っている間は、表示専用の`OpenCellHints`が、持ち石の真下のマスが置けるときだけ、そのマスを黄色（`Palette.Accent`）で点滅させる。値はメニューが入れる。盤全体には何も出さない。持ち石の真下には、`LandingRings`が石と同じ大きさの白い点線の円を出す。トゥーン版には影がない（太陽の影はなし、`ContactShadows`はオフ。盤の情報の邪魔になるので2026-11-30にやめた。`SPEC.md`の「影」）。メニュー`Apply Toon Look`を再実行すると太陽の影が戻るので、実行したらライトのShadowsをNoneに戻す。隣の判定は`RivalNeighbor`（純粋ルール層、2026-11-30）。手で置いたかは`CarryStone`の`HandPlacement`（純粋ルール層）が持ち、自分の離した動き以外の原因（`MotionOrigin`）で押されて別のマスへ移ると失う（2026-11-28）。`LooseStoneLook`が、盤の上の未確定の石の材質を、上面にうっすら黄色の模様を重ね、輪郭線を黄色にした版（トゥーンシェーダーの`_LooseColor`、無地・縞・水玉と点滅）に差し替える。確定した石は何も付けない。`OpenCellHints`の部品も含め、どれもメニュー`Try Confirmed Stone Snap and Loose Look (Trial)`（`ConfirmedStoneSetup.cs`）でオンにする。
 - `WalkCaptureController`は、`SnapshotUpdated`を購読して`RealtimeCaptures.Scan`を実行し、対象の石をRigidbodyのまま物理的に180度回す。色の塗り替えや所属の強制変更はしない。反転中の石は一時的に判定対象から外す。捕獲が起きたら、並びの両端の石を`CarryStone.ConfirmAt`でその場で確定させる（`confirmCapturingStones`）。プレイヤーが未確定の石を持ち直し、同じ石で何度も捕獲することを防ぐため。
 - `CarryAuthority`は、掴む・離す（保持と`status`の変更）のすべてが経由する場所。将来のネットワーク権威もここに置く。入力コードから直接書き換えないこと。盤上の所属`ownerId`は、`CarryAuthority`ではなく認識処理が書く。床から落ちた石を予備へ戻す処理（`FixedUpdate` → `ReturnToReserve`）も`CarryAuthority`にある。
   - 掴めるのは、自分の予備石と、未確定の石（色を問わない）。確定した石は掴めない。この範囲は`allowPlacedStonePickup`、`allowOpponentStonePickup`、`lockConfirmedStones`の3スイッチで変えられる（現シーンは3つともオン）。判定の本体は`CarryStone.CanClaim`で、輪郭の強調も同じ判定を使う。
@@ -79,7 +83,14 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
 - `AimHud`は表示専用で、プレイヤーごとに、掴む対象の石の輪郭を強調する。`WalkAssets/SilhouetteHighlight.shader`をマスク、線、塗りの3マテリアルで使い、輪郭の内側に線を描く。
 - カメラはスクリプトなしの固定で、盤の横から見下ろす。黒が左、白が右。
 - `WalkPlayer`は、持った石を動的なRigidbodyのまま、`carryPoint`までの水平距離（腕の長さ）を保って体の周りを回り込ませる。持ち石は`WalkPlayer.carryPoint`（正面）に浮く。目標は「石のいまの方位を、手の方位へ向けて少し回した位置」で、そこへ1ステップで届く速度を与える。以前の「距離 × 8」の追従は、遅れが残り、石が体を横切った。掴んだ直後（`arriving`）は、0.16〜0.26秒で、体の周りを回る弧を描いて手へ持ち上げる。動き出しは遅く、手に入る直前がいちばん速い（重さを見せるため。2026-11-25）。手に入ると`StoneCaught`を出す。手にある石は、手の加速度で揺れるばね（`sway`）の分だけ遅れて傾き、歩くと人形の手と一緒に上下する（`HoldBob`）。構えた石は`CarryStone.SetCarriedWeight`で軽くし、`readyForce`の上限つきで加速させる。軽いので動き出しが速く、当たりが柔らかい。押す強さは力の上限だけで決まる。石が阻まれて付いてこられないときは、`StayWithStone`がプレイヤーの移動を腕の長さ±0.4に抑える。
+- `PlayerTuning`（シーンの`Player Tuning`）は、2人のプレイヤーに共通の調整値を1組だけ持つ（2026-11-27から）。移動、押す強さ、持ち上げ、持った石の揺れ、`Walkable Area`、人形の動き（`ToyFigureMotion`）の値。`WalkPlayer`と`ToyFigureMotion`は毎フレームここから読む。プレイヤーごとに値を持たせないこと。メニュー`Add Player Tuning`（`PlayerTuningSetup.cs`）が作り、`Ensure`をほかのセットアップメニューも使う。Inspectorの値の説明は`TUNING.md`にある。
+- `MatchHud`（トゥーン版のシーンの`Toon HUD`）は、画面のUI。上の石数のバー（黒と白の割合）とその下のタイマー、下の左右の操作の説明、カウントダウン、時間切れ、結果を出す。`WalkMatch`と盤の認識を読むだけで、何も書き換えない。部品はメニュー`Build Match HUD (Trial)`（`MatchHudSetup.cs`）が組み、再実行すると作り直す。文字はTextMeshPro（必須リソースは`Assets/TextMesh Pro/`）とFredoka（`Assets/PhysicsReversi/Fonts/`）。何を出すかは`UI.md`。
+- `ResultStacker`（トゥーン版の`Match HUD`）は、結果に入ったら、数えた石をキネマティックにして盤の中央の2つの山へ飛ばして積む。始める前に`WalkBoardRecognition`と`WalkCaptureController`を止める（積んだ石が盤として読まれて捕獲が起きないように）。勝敗の数は`WalkMatch`が結果に入った時点で決めているので、積み上げは表示だけ。積み終わるまで`WalkMatch`はリスタートを受け付けない。
 - `WalkMatch`（平面版のシーンの`Match HUD`）は、1局の流れを持つ。カウントダウン、制限時間、時間切れ、盤の石が止まるのを待って数える、結果、リスタート（シーンの読み込み直し）。対局中以外は`LocalWalkInput`を無効にする。時間切れのときの持ち石は`CarryAuthority.ForceDrop`で落とす。セットアップは`MatchSetup.cs`のメニュー`Add Match Flow (Flat)`。
+- `FrameRateCap`は、フレームレートを60で頭打ちにする（`vSyncCount = 0`、`targetFrameRate = 60`、2026-12-01）。シーンには置かず、Play開始時に`RuntimeInitializeOnLoadMethod`で動く。ブラウザではUnityが画面を60Hzとみなすので、Web版だけ`Plugins/WebGL/FrameRateCap.jslib`が画面の更新間隔を測り、N回に1回描くように指定する（`README.md`の「Web（unityroom）向けのビルド」）。Playの測定で使う`Time.captureFramerate`とは別の設定（両方を指定したときの関係は未確認）。
+- ミニチュア効果（2026-12-01、トゥーン版）：`MiniatureLens`（メインカメラ）が、ぼけの3つの基準を毎フレーム求めてグローバルなシェーダー変数に入れる。①通常の被写界深度（盤の中心にピント、|距離−ピントの距離|÷距離）、②ティルトシフト（卓の天板に沿わせたピントの面。地面の上で盤の帯より手前・奥）、③天板より下と、天板の上4より高い所。`MiniatureBlurFeature`（`PC_Renderer`のレンダラー機能、Render Graph）が、半分と4分の1の解像度でぼかした2段の絵を、いちばん強い基準に応じて混ぜる（離れるほどぼけ幅が大きくなる）。ポストプロセスの前に走る。メニュー`Add Miniature Lens (Trial)`（`MiniatureLensSetup.cs`）が両方を入れる。`Mobile_Renderer`には入れていない。大きさの手がかり（実寸の日用品`Desk Things`、卓の木目、俯瞰66°・画角50のカメラ）は`MiniatureCuesSetup.cs`の3つのメニュー。日用品と卓の上のオモチャは`DeskProps.cs`が実物らしい形と細部で組み、形（角柱、円すい、空洞のカップ、輪、角の丸い箱）は`PropMeshes.cs`が生成する（UV3に角でつながった法線を入れ、輪郭線が割れないようにしている。`WalkAssets/Toon/Props`）。日用品のメニューは既存のマテリアルを読むだけにしている（`ToonLookSetup.Toon`は、ほかのメニューが入れた値、たとえば顔の環境光0.6を初期値に戻すため）。
+- 試している見た目（2026-12-01、トゥーン版だけ）：人形とオモチャのマテリアルに、影側の輪郭の下寄りの照り返し（`ToonLit`の`_BounceColor`、メニュー`Add Bounce Light (Trial)`、`BounceLightSetup.cs`）。白の人形は帽子に耳、黒はポンポン（`ToyFigureSetup.cs`）。理由は`ART.md`。
+- `GameAudio`は、音を鳴らす（`AUDIO.md`）。シーンには置かず、Play開始時に`RuntimeInitializeOnLoadMethod`で自動で作られ、シーンの読み込み直しを越えて残る。`CarryStone.Impacted`と`CarryAuthority.StoneGrabbed`を聞くだけで、何も書き換えない。音の一覧は`Resources/GameSounds.asset`（`GameSounds`）で、`Audio/`フォルダの中身から`GameSoundsImport`（エディタ）が自動で作り直す。音量などの値は作り直しても残る。
 - `CarryStone`は、石ごとの状態を持つ。`Owner Id`（上面から決まる盤上の所属）と`Reserve Owner Id`（予備石の持ち主）は別々に管理する。`Confirmed`は確定した石かどうかを表す。`StoneConfirmation`を1つ持ち、離すときと予備へ戻すときにリセットする。石の重さも`CarryStone`が決める。元の重さに、認識処理が渡す固定の強さ（`SetHold`）か、持ち主が渡す軽さ（`SetCarriedWeight`。構えている間だけ）を掛ける。`Rigidbody.mass`を外から直接書き換えないこと。
 
 #### エディタセットアップ層
@@ -98,7 +109,7 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
 
 平面版のシーン（本筋）:
 
-- 盤は床と同じ高さで、マスに当たり判定はない。石（半径1.3、厚さ0.36、重さ10）は床1枚の上に乗り、置いた位置にそのまま止まる。マスの幅は4なので、中心に置かれた石どうしの隙間は1.4。
+- 盤は床と同じ高さで、マスに当たり判定はない。石（半径1.3、厚さ0.36、重さ10。トゥーン版は2026-12-01から厚さ0.5を試し中で、メニュー`Set Toon Stone Thickness (Trial)`（`ToonStoneThicknessSetup.cs`）がプレハブを変えずにシーンの石だけ上書きする）は床1枚の上に乗り、置いた位置にそのまま止まる。マスの幅は4なので、中心に置かれた石どうしの隙間は1.4。
 - プレイヤーの当たりは細い（半径0.25、`stepOffset`は0.1）。そのため、プレイヤーは石に登れず、3つの手段（体で押す、構えた持ち石、投げ）がどれも起こせる。値は`FlatBoardSetup.cs`がシーンに入れる（押す強さ110、確定石の重さ最大4倍、`allowThrow`オン）。構えの力150と投げの速さ5〜20は、`CarryAuthority`の初期値。測定結果は`README.md`の「平面版で測ったこと」にある。
 - 押す強さ110は、固定されていない石だけが動く値。確定した石は、体では押しのけられない。
 - 重力は14で、標準の9.81とは違う。滑る石の減速は「摩擦係数 × 重力」の約2.2倍だった。力や速さの初期値は計算で決めず、Playで測って決める。
