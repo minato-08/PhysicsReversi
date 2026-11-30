@@ -349,3 +349,5 @@ Unityの部品やアセットで決まる値です。物理の結果に大きく
 Character Controllerと石のRigidbodyは、まだ1人ずつ、1個ずつ値を持っています。2人で同じ値にすることを忘れないでください。
 
 本物の影（太陽のシャドウマップ）のぼけ方は、`WalkAssets/Toon/ToonShadows.hlsl`の定数で決まる。影をつくる物から遠いほどぼける（2026-11-30）。`TOON_SHADOW_SPREAD`（距離1あたりのぼけの半径、0.09）、`TOON_SHADOW_MIN`／`MAX`（ぼけの半径の最小と最大、0.02と1.0）、`TOON_SHADOW_SEARCH`（影をつくる物を探す範囲、0.7）。接地影（`GroundShadow`）は、本物の影がすでにかかっている所では暗くしない。
+
+試している影（2026-11-30、トゥーン版）：影は、画面の深度から作る接触影（`ScreenContactShadows`と`ScreenContactShadow.shader`）だけにした。太陽の影はなし、石と人形の下の楕円（`ContactShadows`）はオフ。各ピクセルから太陽の方へ短くたどり、手前に何かがあれば暗くする。物が触れている所ほど濃く、離れると消える。材質`WalkAssets/Toon/ScreenContactShadow.mat`の値：`Distance`（たどる長さ、2）、`Thickness`（さえぎる物の厚みとみなす長さ、1.5）、`Amount`（濃さ、0.9）、`Steps`（たどる回数、24）。メニュー`Try Screen Contact Shadows Only (Trial)`で入れる。
