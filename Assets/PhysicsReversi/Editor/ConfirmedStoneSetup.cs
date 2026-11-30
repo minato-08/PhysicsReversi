@@ -49,8 +49,17 @@ namespace PhysicsReversi.Editor
             if (hints == null) hints = Undo.AddComponent<OpenCellHints>(recognition.gameObject);
             Undo.RecordObject(hints, "Wire open cell hints");
             hints.recognition = recognition;
-            // A faintly glowing white fill over the whole cell (2026-11-30).
-            hints.colour = Color.white; hints.glow = 1.5f; hints.alpha = .25f; hints.dimmest = .4f; hints.blinksPerSecond = 2.5f;
+            // A yellow blink on the cell under a held stone, inside the corner marks, no glow (2026-11-30;
+            // a glowing white over the whole cell was tried and dropped). Set here, since the scene keeps
+            // the values the component was saved with.
+            hints.alpha = .6f; hints.dimmest = .3f; hints.blinksPerSecond = 2.5f;
+            // A held stone's shadow is exactly its own size, showing where it would land.
+            var shadows = Object.FindAnyObjectByType<ContactShadows>();
+            if (shadows != null)
+            {
+                Undo.RecordObject(shadows, "Held stone shadow");
+                shadows.heldStraightDown = true; shadows.heldScale = 1; shadows.heldSoftness = 0;
+            }
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");
