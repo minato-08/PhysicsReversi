@@ -467,14 +467,16 @@ namespace PhysicsReversi.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        // The grab key, "/" and the pad's A, as wide as the movement keys above them: the key under
-        // the outer one of the three, "/" under the middle one, A under the inner one.
+        // The grab key, "/" and the pad's A, packed as tightly as the other rows, with "/" under the
+        // middle of the three movement keys above them.
         static void GrabKeys(Transform parent, string grab, bool black)
         {
             const float gap = 3, step = KeySize + gap, width = 3 * KeySize + 2 * gap;
             var group = Node(parent, "Grab Keys", new Vector2(.5f, .5f), Vector2.zero, new Vector2(width, KeySize));
             Sized(group, width, KeySize);
-            float outer = black ? -step : step;
+            // Half a key, the row's spacing and the "/" with its margins either side of the middle.
+            float reach = KeySize * .5f + 4 + 6;
+            float outer = black ? -reach : reach;
             Key(group, grab).anchoredPosition = new Vector2(outer, 0);
             Pad(group).anchoredPosition = new Vector2(-outer, 0);
             var slash = Text(group, "/", "/", 15, Milk, fine, TextAlignmentOptions.Center);
