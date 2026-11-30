@@ -200,12 +200,12 @@ namespace PhysicsReversi.Editor
             if (black)
             {
                 Cluster(first, move);
-                Word(first, "/"); Word(first, "Stick  Move");
+                Word(first, "/"); Stick(first); Word(first, "Move");
                 Key(second, grab); Word(second, "/"); Pad(second); Word(second, "Grab · Tap to place · Hold to throw");
             }
             else
             {
-                Word(first, "Move  Stick"); Word(first, "/");
+                Word(first, "Move"); Stick(first); Word(first, "/");
                 Cluster(first, move);
                 Word(second, "Grab · Tap to place · Hold to throw"); Pad(second); Word(second, "/"); Key(second, grab);
             }
@@ -419,7 +419,7 @@ namespace PhysicsReversi.Editor
         // below, a quarter key to the left (the rows are staggered). keys: top, then left, middle, right.
         static void Cluster(Transform parent, string[] keys)
         {
-            const float w = 26, h = 28, gap = 4, step = w + gap;
+            const float w = KeySize, h = KeySize, gap = 3, step = w + gap;
             var cluster = Node(parent, "Keys " + string.Concat(keys), new Vector2(.5f, .5f), Vector2.zero, new Vector2(3 * w + 2 * gap, 2 * h + 3));
             Sized(cluster, 3 * w + 2 * gap, 2 * h + 3);
             float top = (h + 3) * .5f;
@@ -428,27 +428,50 @@ namespace PhysicsReversi.Editor
         }
 
         // A key cap: a plum frame, thicker at the bottom, around a milk face with the letter.
-        static RectTransform Key(Transform parent, string letter)
+        // Kenney's Input Prompts (CC0, WalkAssets/UI/Prompts, 2026-11-30): white keys and buttons with
+        // the letter cut out. Each sits on a plum backing a little bigger than it, which edges it and
+        // shows through the letter, so the prompts match the HUD's milk-and-plum look.
+        const float KeySize = 28, PromptEdge = 2.5f;
+        // The drawn part fills the middle 96 of the images' 128 pixels.
+        const float PromptFill = 96f / 128f;
+        const string PromptDir = UiDir + "Prompts/";
+
+        static RectTransform Key(Transform parent, string letter) => Prompt(parent, "Key " + letter, "keyboard_" + letter.ToLowerInvariant(), KeySize, false);
+
+        static RectTransform Prompt(Transform parent, string name, string file, float size, bool round)
         {
-            var key = Node(parent, "Key " + letter, new Vector2(.5f, .5f), Vector2.zero, new Vector2(26, 28));
-            Sized(key, 26, 28);
-            Rounded(key, Plum, 6);
-            var face = Node(key, "Face", Vector2.zero, Vector2.zero, Vector2.zero);
-            face.anchorMin = Vector2.zero; face.anchorMax = Vector2.one; face.offsetMin = new Vector2(2.5f, 4.5f); face.offsetMax = new Vector2(-2.5f, -2.5f);
-            Rounded(face, Milk, 4);
-            var text = Text(face, "Letter", letter, 15, Plum, plain, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform, 0, 0);
-            return key;
+            var node = Node(parent, name, new Vector2(.5f, .5f), Vector2.zero, new Vector2(size, size));
+            Sized(node, size, size);
+            if (round) { var ring = node.gameObject.AddComponent<Image>(); ring.sprite = circle; ring.color = Plum; ring.raycastTarget = false; }
+            else Rounded(node, Plum, 6);
+            float drawn = (size - 2 * PromptEdge) / PromptFill;
+            var face = Node(node, "Prompt", new Vector2(.5f, .5f), Vector2.zero, new Vector2(drawn, drawn));
+            var image = face.gameObject.AddComponent<Image>();
+            image.sprite = PromptSprite(file); image.color = Milk; image.raycastTarget = false; image.preserveAspect = true;
+            return node;
         }
 
-        // The gamepad's south button.
-        static void Pad(Transform parent)
+        static Sprite PromptSprite(string file)
         {
-            var pad = Chip(parent, "Pad A", Vector2.zero, 26, Milk);
-            Sized(pad, 26, 26);
-            var text = Text(pad, "Letter", "A", 14, Plum, plain, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform, 0, 0);
+            string path = PromptDir + file + ".png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) { Debug.LogError("Missing prompt image " + path); return null; }
+            if (importer.textureType != TextureImporterType.Sprite || !importer.mipmapEnabled)
+            {
+                // Drawn at about a quarter of their size, so mipmaps keep the edges clean.
+                importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = true; importer.filterMode = FilterMode.Trilinear; importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
+
+        // The left stick, for moving with a gamepad.
+        static void Stick(Transform parent) => Prompt(parent, "Pad Stick", "xbox_stick_l", KeySize, true);
+
+        // The gamepad's south button.
+        static void Pad(Transform parent) => Prompt(parent, "Pad A", "xbox_button_a", KeySize, true);
 
         static void Word(Transform parent, string value)
         {
