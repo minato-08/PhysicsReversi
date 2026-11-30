@@ -201,13 +201,13 @@ namespace PhysicsReversi.Editor
             {
                 Cluster(first, move);
                 Word(first, "/"); Stick(first); Word(first, "Move");
-                Key(second, grab); Word(second, "/"); Pad(second); Word(second, "Grab · Tap to place · Hold to throw");
+                GrabKeys(second, grab, true); Word(second, "Grab · Tap to place · Hold to throw");
             }
             else
             {
                 Word(first, "Move"); Stick(first); Word(first, "/");
                 Cluster(first, move);
-                Word(second, "Grab · Tap to place · Hold to throw"); Pad(second); Word(second, "/"); Key(second, grab);
+                Word(second, "Grab · Tap to place · Hold to throw"); GrabKeys(second, grab, false);
             }
         }
 
@@ -467,11 +467,25 @@ namespace PhysicsReversi.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
+        // The grab key, "/" and the pad's A, as wide as the movement keys above them: the key under
+        // the outer one of the three, "/" under the middle one, A under the inner one.
+        static void GrabKeys(Transform parent, string grab, bool black)
+        {
+            const float gap = 3, step = KeySize + gap, width = 3 * KeySize + 2 * gap;
+            var group = Node(parent, "Grab Keys", new Vector2(.5f, .5f), Vector2.zero, new Vector2(width, KeySize));
+            Sized(group, width, KeySize);
+            float outer = black ? -step : step;
+            Key(group, grab).anchoredPosition = new Vector2(outer, 0);
+            Pad(group).anchoredPosition = new Vector2(-outer, 0);
+            var slash = Text(group, "/", "/", 15, Milk, fine, TextAlignmentOptions.Center);
+            slash.rectTransform.sizeDelta = new Vector2(KeySize, KeySize);
+        }
+
         // The left stick, for moving with a gamepad.
         static void Stick(Transform parent) => Prompt(parent, "Pad Stick", "xbox_stick_l", KeySize, true);
 
         // The gamepad's south button.
-        static void Pad(Transform parent) => Prompt(parent, "Pad A", "xbox_button_a", KeySize, true);
+        static RectTransform Pad(Transform parent) => Prompt(parent, "Pad A", "xbox_button_a", KeySize, true);
 
         static void Word(Transform parent, string value)
         {
