@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace PhysicsReversi.Walk
 {
-    // Display only (2026-11-30): while a player holds a stone, a dotted white ring the size of the
+    // Display only (2026-11-30): while a player holds a stone, a dotted ring in the holder's colour, the size of the
     // stone lies on the table straight under it, where a short press would put it down. It goes
     // the moment the stone leaves the hand. Shadows stay as the sun casts them (ContactShadows), so
     // a stone's shadow never jumps when it is let go.
@@ -12,9 +12,15 @@ namespace PhysicsReversi.Walk
         public WalkBoardRecognition recognition;
         [Tooltip("Found in the scene when empty.")]
         public WalkPlayer[] players;
+        [Tooltip("The ring is in the holder's stone colour: white dashes edged in plum for white, ink dashes edged in white for black (2026-11-30).")]
+        [UnityEngine.Serialization.FormerlySerializedAs("color")]
         public Color color = Color.white;
         [Tooltip("Each dash is edged in this colour, so the white reads on the pale cells and the cream table.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("edgeColor")]
         public Color edgeColor = Palette.Outline;
+        [Tooltip("Black's ring.")]
+        public Color blackColor = Palette.StoneBlack;
+        public Color blackEdgeColor = Color.white;
         [Tooltip("Width of that edge on each side of a dash (world units). 0 for none.")]
         [Min(0)] public float edgeWidth = .06f;
         [Tooltip("Number of dashes around the ring.")]
@@ -28,7 +34,7 @@ namespace PhysicsReversi.Walk
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         MeshRenderer[] rings, edges;
-        MaterialPropertyBlock look, edgeLook;
+        MaterialPropertyBlock look, edgeLook, blackLook, blackEdgeLook;
         float builtRadius;
         Mesh ringMesh, edgeMesh;
 
@@ -48,6 +54,7 @@ namespace PhysicsReversi.Walk
                 rings[i] = Part("Landing Ring", material, 1);
             }
             look = new MaterialPropertyBlock(); edgeLook = new MaterialPropertyBlock();
+            blackLook = new MaterialPropertyBlock(); blackEdgeLook = new MaterialPropertyBlock();
         }
 
         MeshRenderer Part(string name, Material material, int order)
@@ -62,6 +69,7 @@ namespace PhysicsReversi.Walk
         void LateUpdate()
         {
             look.SetColor(BaseColor, color); edgeLook.SetColor(BaseColor, edgeColor);
+            blackLook.SetColor(BaseColor, blackColor); blackEdgeLook.SetColor(BaseColor, blackEdgeColor);
             float table = recognition.boardOrigin.position.y + lift;
             for (int i = 0; i < players.Length; i++)
             {
@@ -79,7 +87,8 @@ namespace PhysicsReversi.Walk
                 var p = stone.transform.position;
                 rings[i].transform.SetPositionAndRotation(new Vector3(p.x, table + .006f, p.z), Quaternion.identity);
                 edges[i].transform.SetPositionAndRotation(new Vector3(p.x, table, p.z), Quaternion.identity);
-                rings[i].SetPropertyBlock(look); edges[i].SetPropertyBlock(edgeLook);
+                bool black = players[i].playerId == 1;
+                rings[i].SetPropertyBlock(black ? blackLook : look); edges[i].SetPropertyBlock(black ? blackEdgeLook : edgeLook);
             }
         }
 

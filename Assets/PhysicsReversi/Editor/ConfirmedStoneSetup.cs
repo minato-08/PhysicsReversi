@@ -63,6 +63,8 @@ namespace PhysicsReversi.Editor
             Undo.RecordObject(rings, "Landing rings"); rings.recognition = recognition;
             // Thicker, fewer dashes, edged in plum so the white reads on pale cells (2026-11-30).
             rings.width = .2f; rings.dashes = 16; rings.dashFill = .6f; rings.edgeWidth = .06f; rings.edgeColor = Palette.Outline; rings.color = Color.white;
+            // Black's ring is ink edged in white (2026-11-30).
+            rings.blackColor = Palette.StoneBlack; rings.blackEdgeColor = Color.white;
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");
