@@ -13,12 +13,8 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
         #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
-        // x, y: the sharp band on the ground, measured along _MiniatureAxis (near, far); z, w: how far beyond
-        // it (world units on the ground) the blur reaches full strength. Like a tilt-shift lens's focus plane
-        // laid along the ground, so things standing in the band stay sharp whatever their height.
+        // x, y: the sharp band of eye depth (near, far); z, w: how far beyond it the blur reaches full strength.
         float4 _MiniatureBand;
-        // xy: the camera's forward direction flattened onto the ground (x, z), normalised.
-        float4 _MiniatureAxis;
         // x: strength 0..1; y: blur spread in texels of the half-size copy.
         float4 _MiniatureParams;
         // x: the table top's height; y: how far below it the blur reaches full strength. The focus sits
@@ -74,18 +70,16 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
                 half4 sharp = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, uv);
                 half4 soft = SAMPLE_TEXTURE2D_X(_MiniatureBlurTex, sampler_LinearClamp, uv);
                 float raw = SampleSceneDepth(uv);
+                float depth = LinearEyeDepth(raw, _ZBufferParams);
+                float nearer = saturate((_MiniatureBand.x - depth) / max(_MiniatureBand.z, 1e-3));
+                float farther = saturate((depth - _MiniatureBand.y) / max(_MiniatureBand.w, 1e-3));
                 #if UNITY_REVERSED_Z
                     float deviceDepth = raw;
                 #else
                     float deviceDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1, raw);
                 #endif
                 float3 world = ComputeWorldSpacePosition(uv, deviceDepth, UNITY_MATRIX_I_VP);
-                float along = dot(world.xz, _MiniatureAxis.xy);
-                float nearer = saturate((_MiniatureBand.x - along) / max(_MiniatureBand.z, 1e-3));
-                float farther = saturate((along - _MiniatureBand.y) / max(_MiniatureBand.w, 1e-3));
                 float below = saturate((_MiniatureGround.x - world.y) / max(_MiniatureGround.y, 1e-3));
-                // Depth (the tilt-shift band across the screen) and height only: things beside the board
-                // at its depth stay sharp, as in a tilt-shift photo, whatever lies left or right.
                 float t = max(max(nearer, farther), below);
                 t = t * t * (3.0 - 2.0 * t) * _MiniatureParams.x;
                 return lerp(sharp, soft, t);

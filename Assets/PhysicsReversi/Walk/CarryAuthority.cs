@@ -36,8 +36,6 @@ namespace PhysicsReversi.Walk
         [Header("Fallen stones")]
         [Tooltip("A stone this far below the board has left the stage and returns to its reserve owner's rack.")]
         [Min(1)] public float fallDepth = 10;
-        [Tooltip("Stones whose centre leaves this collider's area (seen from above) go back to the reserve. The toon scene's play mat; leave empty where falling off the table is the edge.")]
-        public Collider playArea;
         [Tooltip("A reserve slot counts as occupied when another stone is within this distance.")]
         [Min(.1f)] public float slotClearance = 1.5f;
         public event System.Action<CarryStone, int> StonePlaced;
@@ -54,17 +52,8 @@ namespace PhysicsReversi.Walk
                 // A held stone follows its holder; it is judged once released.
                 if (stone == null || !stone.isActiveAndEnabled || stone.status == StoneStatus.Held) continue;
                 float height = Vector3.Dot(stone.transform.position - board.boardOrigin.position, board.boardOrigin.up);
-                if (height < -fallDepth || OffPlayArea(stone.transform.position)) ReturnToReserve(stone);
+                if (height < -fallDepth) ReturnToReserve(stone);
             }
-        }
-        // A stone whose centre leaves this area (seen from above) goes back to its reserve, like one that
-        // falls off the table. The toon scene's play mat lies on a larger desk (2026-12-01), so a stone
-        // sliding off the mat no longer falls; this keeps the old rule. None: only falling counts.
-        bool OffPlayArea(Vector3 position)
-        {
-            if (playArea == null) return false;
-            var area = playArea.bounds;
-            return position.x < area.min.x || position.x > area.max.x || position.z < area.min.z || position.z > area.max.z;
         }
         public void ReturnToReserve(CarryStone stone)
         {
