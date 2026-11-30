@@ -60,7 +60,13 @@ namespace PhysicsReversi.Editor
             if (authority != null) { Undo.RecordObject(authority, "Make real desk"); authority.playArea = mat.GetComponent<Collider>(); }
             // The desk sits below the board's focus band; keep it sharp in the miniature look.
             var lens = Object.FindAnyObjectByType<MiniatureLens>();
-            if (lens != null) { Undo.RecordObject(lens, "Make real desk"); lens.tableOffset = .6f; }
+            // The desk around the mat goes soft instead (outside the play area), like a tilt-shift photo's edges.
+            if (lens != null)
+            {
+                Undo.RecordObject(lens, "Make real desk");
+                lens.tableOffset = .6f; lens.playArea = mat.GetComponent<Collider>();
+                lens.outsideFalloff = 3f; lens.spread = 4f; // full blur 3 units (4 cm) past the mat's edge
+            }
 
             // The toy room's apron and legs were sized for the old table; the desk brings its own.
             var room = GameObject.Find("Toy Room");
@@ -323,7 +329,8 @@ namespace PhysicsReversi.Editor
         // ---- 3. A steeper, wider camera -----------------------------------------------------------
 
         // Before (2026-12-01): position (27.7, 37.4, 0), looking 56 degrees down, field of view 40.
-        public static float CameraPitch = 66f, CameraFov = 50f, CameraDistance = 40f;
+        // Distance 40 -> 48 with the real desk (2026-12-01): enough desk shows around the mat to go soft.
+        public static float CameraPitch = 66f, CameraFov = 50f, CameraDistance = 48f;
         // Where the camera aims: a little nearer than the board's centre so the table's front edge shows.
         public static Vector3 CameraAim = new Vector3(1.5f, -.5f, 0);
 

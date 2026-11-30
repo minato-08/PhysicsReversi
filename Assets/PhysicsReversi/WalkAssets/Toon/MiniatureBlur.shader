@@ -20,6 +20,10 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
         // x: the table top's height; y: how far below it the blur reaches full strength. The focus sits
         // on the table top, so the room under the table goes soft even at the board's depth (screen sides).
         float4 _MiniatureGround;
+        // The play mat seen from above (x, z min; x, z max): what lies outside it softens with distance.
+        float4 _MiniatureArea;
+        // x: how far outside the mat (world units) the blur reaches full strength; 0 turns this off.
+        float4 _MiniatureAreaParams;
         TEXTURE2D_X(_MiniatureBlurTex);
 
         // A 9-tap Gaussian along one axis, spread out so a half-size copy blurs widely and cheaply.
@@ -80,7 +84,13 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
                 #endif
                 float3 world = ComputeWorldSpacePosition(uv, deviceDepth, UNITY_MATRIX_I_VP);
                 float below = saturate((_MiniatureGround.x - world.y) / max(_MiniatureGround.y, 1e-3));
-                float t = max(max(nearer, farther), below);
+                float outside = 0;
+                if (_MiniatureAreaParams.x > 0)
+                {
+                    float2 away = max(max(_MiniatureArea.xy - world.xz, world.xz - _MiniatureArea.zw), 0);
+                    outside = saturate(length(away) / _MiniatureAreaParams.x);
+                }
+                float t = max(max(max(nearer, farther), below), outside);
                 t = t * t * (3.0 - 2.0 * t) * _MiniatureParams.x;
                 return lerp(sharp, soft, t);
             }

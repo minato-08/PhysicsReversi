@@ -22,6 +22,10 @@ namespace PhysicsReversi.Walk
         public float belowFalloff = 3f;
         [Tooltip("The table top's height below the board origin (world units); the stones' lower faces rest here.")]
         public float tableOffset = .02f;
+        [Tooltip("The play mat. What lies outside it (seen from above) goes soft, more the farther out: the desk and the things on it.")]
+        public Collider playArea;
+        [Tooltip("How far outside the play mat (world units) the blur reaches full strength. 0 turns it off.")]
+        public float outsideFalloff = 6f;
         [Range(0, 1)] public float strength = 1f;
         [Tooltip("Blur width, in pixels of the half-size copy between taps.")]
         [Range(.5f, 4)] public float spread = 2f;
@@ -29,6 +33,8 @@ namespace PhysicsReversi.Walk
         static readonly int Band = Shader.PropertyToID("_MiniatureBand");
         static readonly int Params = Shader.PropertyToID("_MiniatureParams");
         static readonly int Ground = Shader.PropertyToID("_MiniatureGround");
+        static readonly int Area = Shader.PropertyToID("_MiniatureArea");
+        static readonly int AreaParams = Shader.PropertyToID("_MiniatureAreaParams");
         static MiniatureLens active;
         Camera view;
 
@@ -57,6 +63,12 @@ namespace PhysicsReversi.Walk
             Shader.SetGlobalVector(Params, new Vector4(strength, spread, 0, 0));
             // The table edge sits a little below the top; a small allowance keeps its rim sharp.
             Shader.SetGlobalVector(Ground, new Vector4(centre.y - tableOffset - .3f, belowFalloff, 0, 0));
+            if (playArea != null)
+            {
+                var area = playArea.bounds;
+                Shader.SetGlobalVector(Area, new Vector4(area.min.x, area.min.z, area.max.x, area.max.z));
+            }
+            Shader.SetGlobalVector(AreaParams, new Vector4(playArea != null ? outsideFalloff : 0, 0, 0, 0));
         }
     }
 }
