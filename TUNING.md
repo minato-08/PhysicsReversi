@@ -172,8 +172,9 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Open Cell Hints: Alpha | Require Rival Neighborのとき、持っている石の真下の置けるマスを黄色で塗る、点滅のいちばん明るいときの不透明度 | 0〜1 | 0.35 | 0.35 |
 | Open Cell Hints: Dimmest | 点滅のいちばん暗いときの不透明度（Alphaに対する割合） | 0〜1 | 0.3 | 0.3 |
 | Open Cell Hints: Blinks Per Second | 1秒あたりの点滅の回数。0で点滅しない | 回 | 2.5 | 2.5 |
-| Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。「ここに落ちる」という印 | — | オン | オン |
-| Contact Shadows: Held Amount / Held Softness / Held Scale | 持っている石の影の濃さ、縁のぼかし（石の縁から外へぼける。0でくっきり）、石に対する大きさ（1で落ちる位置ちょうど） | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
+| Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。離した瞬間に普通の影へ切り替わって跳ぶので、使わない | — | オフ | オフ |
+| Contact Shadows: Held Amount / Held Softness / Held Scale | Held Straight Downがオンのときだけ使う、持っている石の影の濃さ、縁のぼかし、大きさ | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
+| Landing Rings: Color / Dashes / Dash Fill / Width / Lift | 持っている石の真下に出す点線の円の色、点の数、1つの区切りのうち描く割合、線の太さ（ワールド単位）、盤からの高さ。円の大きさは石と同じ | — | 白 / 18 / 0.55 / 0.12 / 0.02 | 白 / 18 / 0.55 / 0.12 / 0.02 |
 
 確定しない理由は、石のInspectorの`Recognition`に出ます。`pushed in`は押されて入った石、`off the middle`は中心から離れすぎた石、`no rival beside it`は隣に相手の石がない石です。
 

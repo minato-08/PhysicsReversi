@@ -53,13 +53,14 @@ namespace PhysicsReversi.Editor
             // a glowing white over the whole cell was tried and dropped). Set here, since the scene keeps
             // the values the component was saved with.
             hints.alpha = .35f; hints.dimmest = .3f; hints.blinksPerSecond = 2.5f;
-            // A held stone's shadow is exactly its own size, showing where it would land.
+            // Where a held stone would land is a dotted white ring under it (2026-11-30); its shadow is
+            // cast by the sun like every other, so it does not jump when the stone is let go. (A shadow
+            // straight down under a held stone was tried the same day and dropped for that jump.)
             var shadows = Object.FindAnyObjectByType<ContactShadows>();
-            if (shadows != null)
-            {
-                Undo.RecordObject(shadows, "Held stone shadow");
-                shadows.heldStraightDown = true; shadows.heldScale = 1; shadows.heldSoftness = .3f;
-            }
+            if (shadows != null) { Undo.RecordObject(shadows, "Held stone shadow"); shadows.heldStraightDown = false; }
+            var rings = recognition.GetComponent<LandingRings>();
+            if (rings == null) rings = Undo.AddComponent<LandingRings>(recognition.gameObject);
+            Undo.RecordObject(rings, "Landing rings"); rings.recognition = recognition;
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");

@@ -27,7 +27,7 @@ namespace PhysicsReversi.Walk
         public Bounds[] raised = new Bounds[0];
         [Header("Held stones")]
         [Tooltip("A held stone's shadow falls straight down, full size and crisp, to show where it would land (2026-11-30). Off: it slides along the sun and fades with height like any lifted stone.")]
-        public bool heldStraightDown = true;
+        public bool heldStraightDown;
         [Range(0, 1)] public float heldAmount = .75f;
         [Tooltip("The soft band starts at the stone's edge and fades outward, so the solid part stays where the stone would land. 0 is a sharp edge.")]
         [Range(0, .8f)] public float heldSoftness = .3f;
