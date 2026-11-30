@@ -221,6 +221,16 @@ namespace PhysicsReversi
             Check(hand.Allows(31), "a stone not knocked may cross cells (a throw) and stay placed"); checks++;
             hand.Clear();
             Check(!hand.Allows(31), "a returned stone is not placed"); checks++;
+            // Next to a rival's stone, diagonals included.
+            var near = new int[64];
+            near[27] = 2;
+            Check(RivalNeighbor.Has(near, 26, 1) && RivalNeighbor.Has(near, 36, 1) && RivalNeighbor.Has(near, 18, 1),
+                "a cell beside or diagonal to a rival's stone is next to a rival"); checks++;
+            Check(!RivalNeighbor.Has(near, 26, 2), "a cell beside one's own stone only is not next to a rival"); checks++;
+            Check(!RivalNeighbor.Has(near, 29, 1) && !RivalNeighbor.Has(near, 43, 1), "a cell two away is not next to a rival"); checks++;
+            near[7] = 2;
+            Check(!RivalNeighbor.Has(near, 8, 1) && RivalNeighbor.Has(near, 15, 1), "the board's edge does not wrap to the next row"); checks++;
+            Check(!RivalNeighbor.Has(near, 26, 0) && !RivalNeighbor.Has(near, -1, 1), "no owner or no cell is never next to a rival"); checks++;
             live.Clear(); b = new BoardRules.Snapshot();
             b.Ids[0] = 10; b.Owners[0] = 1; b.Ids[1] = 11; b.Owners[1] = 2; b.Ids[2] = 12; b.Owners[2] = 1;
             var ends = new HashSet<int>();

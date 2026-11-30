@@ -42,15 +42,17 @@ namespace PhysicsReversi.Walk
         // Called by the board recognition only, once per sample, after it has set the
         // recognition text. cell is -1 when the stone is not recognized. centered: near enough the middle
         // of that cell to be confirmed. requirePlaced: only a stone put down by hand may be confirmed.
-        public void TickConfirmation(int cell, float deltaSeconds, float confirmSeconds, float loosenSeconds, bool centered = true, bool requirePlaced = false)
+        // besideRival: next to a rival's stone (WalkBoardRecognition.requireRivalNeighbor).
+        public void TickConfirmation(int cell, float deltaSeconds, float confirmSeconds, float loosenSeconds, bool centered = true, bool requirePlaced = false, bool besideRival = true)
         {
             bool was = Confirmed;
             bool placed = hand.Allows(cell);
             if (status != StoneStatus.OnBoard) confirmation.Reset();
-            else confirmation.Tick(cell, IsFlipping, deltaSeconds, confirmSeconds, loosenSeconds, centered && (placed || !requirePlaced));
+            else confirmation.Tick(cell, IsFlipping, deltaSeconds, confirmSeconds, loosenSeconds, centered && besideRival && (placed || !requirePlaced));
             if (!Confirmed && cell >= 0 && status == StoneStatus.OnBoard)
             {
                 if (requirePlaced && !placed) recognition += " / pushed in";
+                else if (!besideRival) recognition += " / no rival beside it";
                 else if (!centered) recognition += " / off the middle";
             }
             if (Confirmed && !was) BecameConfirmed?.Invoke(this);

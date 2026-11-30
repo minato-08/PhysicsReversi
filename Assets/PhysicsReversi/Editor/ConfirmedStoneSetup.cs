@@ -43,6 +43,8 @@ namespace PhysicsReversi.Editor
             // 2026-11-28: confirming is stricter. Only a stone near the middle, and only one put down or
             // thrown by hand, is confirmed.
             recognition.requireCentered = true; recognition.handPlacedOnly = true;
+            // 2026-11-30: and only in a cell next to a rival's stone, diagonals included.
+            recognition.requireRivalNeighbor = true;
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");
