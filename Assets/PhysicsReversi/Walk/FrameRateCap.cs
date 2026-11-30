@@ -17,6 +17,16 @@ namespace PhysicsReversi.Walk
             // targetFrameRate is ignored while vSyncCount is above 0, on desktop and on the Web.
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = FramesPerSecond;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // In the browser Unity assumes a 60 Hz display, so the target alone does not hold on a
+            // faster one; FrameRateCap.jslib measures the display and draws on every Nth refresh.
+            FrameRateCap_MatchDisplay(FramesPerSecond);
+#endif
         }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void FrameRateCap_MatchDisplay(int fps);
+#endif
     }
 }
