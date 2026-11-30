@@ -30,6 +30,9 @@ namespace PhysicsReversi.Walk
         // The colour each player's character and UI wear: 1 is black, 2 is white.
         public static Color Player(int playerId) => playerId == 2 ? PlayerWhite : PlayerBlack;
 
+        // A palette colour seen through: the same hue at the given opacity.
+        public static Color Fade(Color color, float alpha) { color.a = alpha; return color; }
+
         static Color Hex(int rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
     }
 }

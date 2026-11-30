@@ -10,6 +10,11 @@ Shader "PhysicsReversi/ToonLit"
         _BandSoftness ("Band Softness", Range(0.001, 0.2)) = 0.03
         _RimColor ("Rim Color (A = strength)", Color) = (1, 1, 1, 0.25)
         _RimPower ("Rim Power", Range(1, 8)) = 3
+        // Light bounced up from the table: a hard-edged lighter band along the lower silhouette, in the
+        // shadow band only. The sun shines from behind the board, so the camera sees mostly shadow
+        // sides; a third tone there rounds the figures and toys without casting shadows. Off at alpha 0.
+        _BounceColor ("Bounce Light Color (A = strength)", Color) = (1, 1, 1, 0)
+        _BounceWidth ("Bounce Light Width", Range(0.05, 0.8)) = 0.4
         _HighlightColor ("Highlight Color (A = strength)", Color) = (1, 1, 1, 0)
         _HighlightSize ("Highlight Size", Range(0.001, 0.5)) = 0.06
         _OutlineColor ("Outline Color", Color) = (0.2, 0.157, 0.29, 1)
@@ -50,6 +55,8 @@ Shader "PhysicsReversi/ToonLit"
             half _BandSoftness;
             half4 _RimColor;
             half _RimPower;
+            half4 _BounceColor;
+            half _BounceWidth;
             half4 _HighlightColor;
             half _HighlightSize;
             half4 _OutlineColor;
@@ -187,6 +194,23 @@ Shader "PhysicsReversi/ToonLit"
                 // Subtle rim, lit side only.
                 half rim = pow(1.0h - saturate(dot(n, v)), _RimPower) * _RimColor.a * q;
                 color += _RimColor.rgb * rim;
+
+                // Bounce light: near the silhouette (the view grazes the surface), facing down or
+                // sideways toward the table, and in the shadow band. Its colour is the shadow tint
+                // pulled toward the table's colour, so it stays in the palette's family. Every edge is
+                // hard but at least a screen pixel wide, so it does not stair-step.
+                if (_BounceColor.a > 0.0h)
+                {
+                    half graze = 1.0h - saturate(dot(n, v));
+                    half t = 1.0h - _BounceWidth;
+                    half w = max(fwidth(graze), 0.002h);
+                    half band = smoothstep(t - w, t + w, graze);
+                    half wy = max(fwidth(n.y), 0.002h);
+                    band *= 1.0h - smoothstep(0.2h - wy, 0.2h + wy, n.y);
+                    band *= 1.0h - q;
+                    half3 bounce = albedo.rgb * lerp(_ShadowTint.rgb, _BounceColor.rgb, 0.6h);
+                    color = lerp(color, bounce + albedo.rgb * SampleSH(n) * _ReceiveAmbient, band * _BounceColor.a);
+                }
 
                 // A hard-edged glint where the surface mirrors the sun, like glossy plastic.
                 // Flat faces (a resting stone's cap) would flash whole, so it stays on curved parts.
