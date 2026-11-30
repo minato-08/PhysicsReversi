@@ -41,6 +41,8 @@ namespace PhysicsReversi.Editor
                     BuildFigure(player, colour, face, ink, accent);
                     built++;
                 }
+            // Puts the new figures' feet on the table and switches their real shadows off, as Polish Toon Look did.
+            ToonPolishSetup.GroundFigures(scene);
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
             Debug.Log("Toy figures built for " + built + " players.");
         }
@@ -59,7 +61,15 @@ namespace PhysicsReversi.Editor
             var head = Empty("Head", body, new Vector3(0, 1.25f, 0));
             Part("Face", PrimitiveType.Sphere, head, Vector3.zero, Vector3.one, face);
             Part("Cap", PrimitiveType.Sphere, head, new Vector3(0, .2f, -.02f), new Vector3(1.04f, .72f, 1.04f), colour);
-            Part("Pompom", PrimitiveType.Sphere, head, new Vector3(0, .62f, -.04f), Vector3.one * .28f, accent);
+            // The two figures differ in outline, not only in colour (2026-12-01): black's cap rises to a
+            // pompom, white's spreads into two round ears, so they tell apart even as filled shapes.
+            if (player.playerId == 2)
+            {
+                Part("Left Ear", PrimitiveType.Sphere, head, new Vector3(-.4f, .46f, -.04f), new Vector3(.34f, .34f, .2f), colour);
+                Part("Right Ear", PrimitiveType.Sphere, head, new Vector3(.4f, .46f, -.04f), new Vector3(.34f, .34f, .2f), colour);
+            }
+            else
+                Part("Pompom", PrimitiveType.Sphere, head, new Vector3(0, .62f, -.04f), Vector3.one * .28f, accent);
             Part("Left Eye", PrimitiveType.Sphere, head, new Vector3(-.17f, -.02f, .46f), new Vector3(.1f, .15f, .06f), ink, false);
             Part("Right Eye", PrimitiveType.Sphere, head, new Vector3(.17f, -.02f, .46f), new Vector3(.1f, .15f, .06f), ink, false);
             var leftHand = Part("Left Hand", PrimitiveType.Sphere, body, new Vector3(-.46f, .38f, .05f), Vector3.one * .26f, face);

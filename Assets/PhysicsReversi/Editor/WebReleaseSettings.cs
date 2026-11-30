@@ -38,6 +38,11 @@ namespace PhysicsReversi.Editor
             // Stored in Library/ (per machine), not in ProjectSettings: run this menu on each PC that builds.
             UnityEditor.WebGL.UserBuildSettings.codeOptimization = UnityEditor.WebGL.WasmCodeOptimization.DiskSizeLTO;
 
+            // The browser gets the same look as the Editor (2026-12-01): the PC level (MSAA x4, full
+            // resolution, SSAO) instead of Mobile (no MSAA, 0.8 resolution, no SSAO), whose jagged
+            // outlines broke the toy look. The scene is light, and FrameRateCap holds it at 60.
+            SetWebQuality(WebQualityLevel);
+
             // Without saving, the values live only in memory and are lost with the Editor session.
             AssetDatabase.SaveAssets();
 
@@ -56,7 +61,43 @@ namespace PhysicsReversi.Editor
                 + $"  dataCaching = {PlayerSettings.WebGL.dataCaching}\n"
                 + $"  memoryGrowthMode = {PlayerSettings.WebGL.memoryGrowthMode}\n"
                 + $"  splashScreen = {PlayerSettings.SplashScreen.show}, unityLogo = {PlayerSettings.SplashScreen.showUnityLogo}\n"
-                + $"  codeOptimization = {UnityEditor.WebGL.UserBuildSettings.codeOptimization}");
+                + $"  codeOptimization = {UnityEditor.WebGL.UserBuildSettings.codeOptimization}\n"
+                + $"  web quality = {WebQuality()}");
+        }
+
+        const string WebQualityLevel = "PC";
+
+        // There is no public API for a platform's default quality level; it is the WebGL entry of
+        // m_PerPlatformDefaultQuality in QualitySettings, written here through the Editor's serializer.
+        static SerializedProperty WebEntry(SerializedObject settings)
+        {
+            var map = settings.FindProperty("m_PerPlatformDefaultQuality");
+            for (int i = 0; i < map.arraySize; i++)
+            {
+                var entry = map.GetArrayElementAtIndex(i);
+                if (entry.FindPropertyRelative("first").stringValue == "WebGL") return entry.FindPropertyRelative("second");
+            }
+            return null;
+        }
+
+        static SerializedObject QualityAsset() =>
+            new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
+
+        static void SetWebQuality(string levelName)
+        {
+            int index = System.Array.IndexOf(QualitySettings.names, levelName);
+            if (index < 0) { Debug.LogError("No quality level named " + levelName); return; }
+            var settings = QualityAsset();
+            var entry = WebEntry(settings);
+            if (entry == null) { Debug.LogError("QualitySettings has no WebGL default entry."); return; }
+            entry.intValue = index;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static string WebQuality()
+        {
+            var entry = WebEntry(QualityAsset());
+            return entry == null ? "?" : QualitySettings.names[entry.intValue];
         }
     }
 }
