@@ -31,6 +31,7 @@ Material:
     m_Floats:
     - _BandSoftness: 0.03
     - _Bands: 2
+    - _BounceWidth: 0.4
     - _HighlightSize: 0.03
     - _LoosePattern: 1
     - _LoosePulse: 0
@@ -43,6 +44,7 @@ Material:
     - _RimPower: 3
     m_Colors:
     - _BaseColor: {r: 1, g: 0.9764706, b: 0.93333334, a: 1}
+    - _BounceColor: {r: 1, g: 1, b: 1, a: 0}
     - _FlashColor: {r: 1, g: 1, b: 1, a: 0}
     - _HighlightColor: {r: 1, g: 1, b: 1, a: 0}
     - _LooseColor: {r: 1, g: 1, b: 1, a: 0}
