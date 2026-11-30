@@ -7,7 +7,7 @@ namespace PhysicsReversi.Walk
     // ~0.6 past its edge and the figures' feet cast none at all, both lost to the shadow bias
     // (measured in Play, 2026-11-25). Their own shadow casting is turned off in the toon scene,
     // so this is their only shadow. A stone's falls along the sun, so a lifted stone's shadow
-    // slides away; a figure's sits right under its feet, to show it standing on the table.
+    // slides away; a figure's starts under its feet and reaches along the sun, so it stands on the table.
     // Each shadow is a box drawn with GroundShadow.shader, which darkens the up-facing surfaces
     // inside it (a screen-space decal): the table, the top of the board frame, the cell marks.
     // Looks only: it reads transforms and never touches bodies, controllers or the rules.
@@ -37,6 +37,10 @@ namespace PhysicsReversi.Walk
         [Tooltip("Half width and half depth of the shadow under a figure (world). Wider than the torso (0.68), or the body hides it from the camera.")]
         public Vector2 figureSize = new Vector2(1.1f, .95f);
         [Range(0, 1)] public float figureAmount = .9f;
+        [Tooltip("A figure's shadow starts under its feet and reaches along the sun as far as a figure this tall would cast (world). 0 measures the figure. Kept attached to the feet, so the figure never floats off it (2026-11-30).")]
+        [Min(0)] public float figureHeight;
+        [Tooltip("Share of the full length of a figure's shadow that is drawn. 1 is what the sun would cast.")]
+        [Range(0, 1.5f)] public float figureReach = 1;
 
         // How far the boxes reach below the table and above the highest raised top. Shoes and
         // stone sides inside the box are not shaded (they do not face up), and stone tops (0.36
@@ -49,6 +53,7 @@ namespace PhysicsReversi.Walk
         MaterialPropertyBlock block;
         Light sun;
         float boxBottom, boxHeight;
+        float[] figureHeights;
         static readonly int AmountId = Shader.PropertyToID("_Amount"), SoftnessId = Shader.PropertyToID("_Softness");
 
         void Start()
@@ -68,6 +73,14 @@ namespace PhysicsReversi.Walk
             boxBottom = groundHeight - Below; boxHeight = top + Above - boxBottom;
             block = new MaterialPropertyBlock();
             foreach (var light in FindObjectsByType<Light>()) if (light.type == LightType.Directional) sun = light;
+            figureHeights = new float[figures.Length];
+            for (int f = 0; f < figures.Length; f++)
+            {
+                float head = figures[f].transform.position.y;
+                foreach (var r in figures[f].GetComponentsInChildren<Renderer>())
+                    if (r.GetComponentInParent<CarryStone>() == null) head = Mathf.Max(head, r.bounds.max.y);
+                figureHeights[f] = head - figures[f].transform.position.y;
+            }
         }
 
         void LateUpdate()
@@ -114,7 +127,13 @@ namespace PhysicsReversi.Walk
                 var t = figures[f].transform; Vector3 p = t.position;
                 bool visible = figures[f].isActiveAndEnabled && tableArea.Contains(new Vector2(p.x, p.z));
                 if (!visible) { Hide(i); continue; }
-                Place(i, p, Quaternion.Euler(0, t.eulerAngles.y, 0), figureSize.x, figureSize.y, figureAmount);
+                // From under the feet along the sun: the footprint stretched toward where the head's
+                // shadow falls. Its back stays under the feet, so it never comes away from the body.
+                float tall = figureHeight > 0 ? figureHeight : figureHeights[f];
+                Vector3 reach = slide * tall * figureReach;
+                if (reach.sqrMagnitude < 1e-4f) { Place(i, p, Quaternion.Euler(0, t.eulerAngles.y, 0), figureSize.x, figureSize.y, figureAmount); continue; }
+                float length = reach.magnitude;
+                Place(i, p + reach * .5f, Quaternion.LookRotation(reach / length, Vector3.up), figureSize.x, figureSize.y + length * .5f, figureAmount);
             }
         }
 
