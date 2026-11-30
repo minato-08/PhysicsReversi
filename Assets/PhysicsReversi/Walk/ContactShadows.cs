@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace PhysicsReversi.Walk
 {
-    // Projects a flat shadow under every stone (ART.md "接地影").
+    // Projects a flat shadow under every stone and every player figure (ART.md "接地影").
     // Both are too small near the table for the real shadow map: a stone's shadow reaches only
     // ~0.6 past its edge and the figures' feet cast none at all, both lost to the shadow bias
     // (measured in Play, 2026-11-25). Their own shadow casting is turned off in the toon scene,
     // so this is their only shadow. A stone's falls along the sun, so a lifted stone's shadow
-    // slides away. The figures cast only their real shadow, in the shape of their bodies: the patch
-    // that used to lie under their feet read as a second, made-up shadow (dropped 2026-11-30).
+    // slides away. A figure casts its real shadow, in the shape of its body (2026-11-30), and this
+    // adds a patch right under its feet, where the real one is lost, so the two join at the feet.
     // Each shadow is a box drawn with GroundShadow.shader, which darkens the up-facing surfaces
     // inside it (a screen-space decal): the table, the top of the board frame, the cell marks.
     // Looks only: it reads transforms and never touches bodies, controllers or the rules.
@@ -37,7 +37,10 @@ namespace PhysicsReversi.Walk
         [Tooltip("The held stone's shadow against the stone's own size. 1 is exactly where it would land.")]
         [Range(.5f, 1.6f)] public float heldScale = 1;
         [Header("Player figures")]
-        [Tooltip("The figures cast their real shadow, shaped like their bodies (their parts are set not to in the scene).")]
+        [Tooltip("Half width and half depth of the shadow under a figure (world). Wider than the torso (0.68), or the body hides it from the camera.")]
+        public Vector2 figureSize = new Vector2(1.1f, .95f);
+        [Range(0, 1)] public float figureAmount = .9f;
+        [Tooltip("The figures cast their real shadow too, shaped like their bodies. The patch under the feet joins it to them.")]
         public bool figuresCastShadows = true;
 
         // How far the boxes reach below the table and above the highest raised top. Shoes and
@@ -46,7 +49,7 @@ namespace PhysicsReversi.Walk
         const float Below = .1f, Above = .06f;
         CarryStone[] stones;
         WalkPlayer[] figures;
-        Transform[] shadows;
+        Transform[] shadows;   // stones first, then figures
         Renderer[] renderers;
         MaterialPropertyBlock block;
         Light sun;
@@ -57,12 +60,12 @@ namespace PhysicsReversi.Walk
         {
             stones = FindObjectsByType<CarryStone>(FindObjectsInactive.Include);
             figures = FindObjectsByType<WalkPlayer>();
-            int count = stones.Length;
+            int count = stones.Length + figures.Length;
             shadows = new Transform[count]; renderers = new Renderer[count];
             var mesh = Box();
             for (int i = 0; i < count; i++)
             {
-                string owner = stones[i].name;
+                string owner = i < stones.Length ? stones[i].name : figures[i - stones.Length].name;
                 renderers[i] = Make("Shadow " + owner, mesh, out shadows[i]);
             }
             float top = groundHeight;
@@ -113,6 +116,15 @@ namespace PhysicsReversi.Walk
                 float middle = Mathf.Max(0, height) + halfThickness * Mathf.Abs(up.y);
                 // The higher the stone, the softer its shadow, like the sun's own (ToonShadows.hlsl).
                 Place(i, new Vector3(p.x, 0, p.z) + slide * middle, turn, across, along, amount * (1 - lift), Mathf.Lerp(softness, liftedSoftness, lift));
+            }
+
+            for (int f = 0; f < figures.Length; f++)
+            {
+                int i = stones.Length + f;
+                var t = figures[f].transform; Vector3 p = t.position;
+                bool visible = figures[f].isActiveAndEnabled && tableArea.Contains(new Vector2(p.x, p.z));
+                if (!visible) { Hide(i); continue; }
+                Place(i, p, Quaternion.Euler(0, t.eulerAngles.y, 0), figureSize.x, figureSize.y, figureAmount);
             }
         }
 
