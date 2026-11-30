@@ -29,6 +29,8 @@ namespace PhysicsReversi.Walk
         public Volume titleBlur;
         [Tooltip("Seconds for the blur to clear once the countdown starts.")]
         public float blurClearSeconds = .35f;
+        [Tooltip("The match's own UI (the controls): drawn by the camera while the title blur is on, so it goes soft with the scene; over the screen otherwise.")]
+        public Canvas behindBlur;
         [Tooltip("Hidden on the title: the score bar with the timer.")]
         public GameObject scoreBar;
 
@@ -138,6 +140,18 @@ namespace PhysicsReversi.Walk
                 float target = titling ? 1 : 0;
                 titleBlur.weight = blurClearSeconds <= 0 ? target : Mathf.MoveTowards(titleBlur.weight, target, Time.deltaTime / blurClearSeconds);
                 titleBlur.enabled = titleBlur.weight > 0;
+            }
+            // A canvas over the screen is drawn after the post effects and stays sharp; one drawn by
+            // the camera is blurred with the scene (and toned like it, so only while the blur is on).
+            if (behindBlur != null && view != null)
+            {
+                bool blurred = titleBlur != null && titleBlur.weight > 0;
+                var mode = blurred ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
+                if (behindBlur.renderMode != mode)
+                {
+                    behindBlur.renderMode = mode;
+                    if (blurred) { behindBlur.worldCamera = view; behindBlur.planeDistance = view.nearClipPlane + .5f; }
+                }
             }
         }
 

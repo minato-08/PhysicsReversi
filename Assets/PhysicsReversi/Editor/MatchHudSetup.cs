@@ -24,6 +24,8 @@ namespace PhysicsReversi.Editor
         const string UiDir = "Assets/PhysicsReversi/WalkAssets/UI/";
         const string FontDir = "Assets/PhysicsReversi/Fonts/";
         const string RootName = "Toon HUD";
+        // The controls, on a canvas of their own that the title's blur can reach.
+        const string BehindName = "Toon HUD Behind Blur";
         // The rounded-box sprite's corner radius in pixels; Image.pixelsPerUnitMultiplier scales it.
         const float SpriteCorner = 48;
 
@@ -48,8 +50,11 @@ namespace PhysicsReversi.Editor
 
             MakeAssets();
             RetireOldHud(scene, match);
-            var old = GameObject.Find(RootName);
-            if (old != null) Undo.DestroyObjectImmediate(old);
+            foreach (var oldName in new[] { RootName, BehindName })
+            {
+                var old = GameObject.Find(oldName);
+                if (old != null) Undo.DestroyObjectImmediate(old);
+            }
 
             var root = new GameObject(RootName, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(MatchHud));
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -64,8 +69,15 @@ namespace PhysicsReversi.Editor
             BuildScoreBar(root.transform, hud);
             BuildTitle(root.transform, hud, scene);
             Undo.RecordObject(match, "Show the title"); match.showTitle = true;
-            BuildControls(root.transform, true);
-            BuildControls(root.transform, false);
+            var behind = new GameObject(BehindName, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            SceneManager.MoveGameObjectToScene(behind, scene);
+            Undo.RegisterCreatedObjectUndo(behind, "Build match HUD");
+            var behindCanvas = behind.GetComponent<Canvas>(); behindCanvas.renderMode = RenderMode.ScreenSpaceOverlay; behindCanvas.sortingOrder = 29;
+            var behindScaler = behind.GetComponent<CanvasScaler>(); behindScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            behindScaler.referenceResolution = new Vector2(1280, 720); behindScaler.matchWidthOrHeight = .5f;
+            hud.behindBlur = behindCanvas;
+            BuildControls(behind.transform, true);
+            BuildControls(behind.transform, false);
             BuildCountdown(root.transform, hud);
             BuildTimeUp(root.transform, hud);
             BuildResult(root.transform, hud);
