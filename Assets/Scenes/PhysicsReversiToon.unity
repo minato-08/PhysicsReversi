@@ -4224,8 +4224,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsReversi.Walk.OpenCellHints
   recognition: {fileID: 266304605}
   players: []
-  boardAlpha: 0.85
-  landingAlpha: 0.5
+  alpha: 0.6
+  dimmest: 0.3
+  blinksPerSecond: 2.5
 --- !u!1001 &271095396
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -37078,6 +37079,10 @@ MonoBehaviour:
     m_Extent: {x: 16, y: 0.08, z: 0.45}
   - m_Center: {x: 0, y: -0.42000002, z: 16.45}
     m_Extent: {x: 16, y: 0.08, z: 0.45}
+  heldStraightDown: 1
+  heldAmount: 0.6
+  heldSoftness: 0.05
+  heldScale: 1.2
   figureSize: {x: 1.1, y: 0.95}
   figureAmount: 0.9
 --- !u!4 &1908874362
