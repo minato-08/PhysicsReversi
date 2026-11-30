@@ -176,6 +176,7 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Contact Shadows: Held Amount / Held Softness / Held Scale | Held Straight Downがオンのときだけ使う、持っている石の影の濃さ、縁のぼかし、大きさ | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
 | Contact Shadows: Lifted Softness | 持ち上がった石の影の縁のぼかし。石が高くなるほど、Softnessからこの値へ近づく | 0〜0.9 | 0.8 | 0.8 |
 | Contact Shadows: Figures Cast Shadows | オンにすると、人形が体の形どおりの本物の影を落とす。人形の影はこれだけ（足の下に置いていた接地影は、うその二重の影に見えたのでやめた。2026-11-30） | — | オン | オン |
+| Cell Shade: Empty Brightness / Taken Brightness / Fade Seconds | 四隅の印の代わり（2026-11-30、トゥーン版）。石が認識されているマスを少し暗くする。空きマスと石のあるマスの明るさ（盤の色に対する倍率）と、切り替わりにかける秒数。Recognitionの`Show Marks`はオフ | — | 1 / 0.88 / 0.15 | 1 / 0.88 / 0.15 |
 | Landing Rings: Color / Edge Color / Black Color / Black Edge Color | 点線の円は、持っている人の石の色。白は白い点にプラムの縁、黒は紺の点に白い縁 | — | 白 / プラム / 紺 / 白 | 白 / プラム / 紺 / 白 |
 | Landing Rings: Edge Width / Dashes / Dash Fill / Width / Lift | 持っている石の真下に出す点線の円の、縁の太さ、点の数、1つの区切りのうち描く割合、点の太さ、盤からの高さ。円の大きさは石と同じ | — | 0.06 / 16 / 0.6 / 0.2 / 0.02 | 0.06 / 16 / 0.6 / 0.2 / 0.02 |
 

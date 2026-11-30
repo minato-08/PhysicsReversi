@@ -56,8 +56,6 @@ namespace PhysicsReversi.Walk
         public TMP_Text countdownNumber;
         [Tooltip("Shown only before GO: the name pins and the one-line rule.")]
         public GameObject countdownIntro;
-        [Tooltip("The one-line rule under the countdown; hidden on the title.")]
-        public GameObject countdownRule;
         [Tooltip("Holds the pins; on the canvas behind the title's blur.")]
         public GameObject pinGroup;
         [Tooltip("One per player, in the order of Local Walk Input's players.")]
@@ -213,12 +211,11 @@ namespace PhysicsReversi.Walk
         {
             bool counting = phase == WalkMatch.Phase.Countdown;
             bool go = phase == WalkMatch.Phase.Playing && match.PhaseTime < goSeconds;
-            // The title shows the countdown's pins, without the number or the rule.
+            // The title shows the countdown's pins, without the number.
             bool titling = phase == WalkMatch.Phase.Title;
             SetActive(countdown, counting || go || titling);
             SetActive(countdownIntro, counting || titling);
             if (countdownNumber != null) SetActive(countdownNumber.gameObject, !titling);
-            SetActive(countdownRule, !titling);
             SetActive(pinGroup, counting || titling);
             if (titling) { PlacePins(); lastCountdown = null; return; }
             if (!counting && !go) { lastCountdown = null; return; }

@@ -222,7 +222,7 @@ namespace PhysicsReversi.Editor
             var number = Text(group, "Number", "3", 150, Milk, heavy, TextAlignmentOptions.Center);
             number.rectTransform.anchoredPosition = new Vector2(0, 29); number.rectTransform.sizeDelta = new Vector2(600, 200);
             var intro = Node(group, "Intro", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-            hud.countdownRule = Label(intro, "Rule", "Most stones of your color in 3 minutes wins", 22, Milk, Plum, new Vector2(0, -79), new Vector2(.5f, .5f)).gameObject;
+            // No rule line under the countdown or on the title (dropped 2026-11-30).
             // The pins point at the figures in the scene, so they sit behind the title's blur with them.
             var pinGroup = Node(behind, "Pins", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
             Stretch(pinGroup, 0, 0);
