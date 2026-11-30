@@ -3903,6 +3903,7 @@ GameObject:
   - component: {fileID: 266304606}
   - component: {fileID: 266304607}
   - component: {fileID: 266304608}
+  - component: {fileID: 266304609}
   m_Layer: 0
   m_Name: Rules and local input
   m_TagString: Untagged
@@ -4133,9 +4134,6 @@ MonoBehaviour:
   centeredDistance: 0.2
   handPlacedOnly: 1
   requireRivalNeighbor: 1
-  blackHint: {r: 0.12, g: 0.12, b: 0.14, a: 1}
-  whiteHint: {r: 1, g: 1, b: 1, a: 1}
-  bothHint: {r: 0.6, g: 0.6, b: 0.62, a: 1}
   confirmedMark: {r: 0.82, g: 0.95, b: 0.9, a: 1}
   recognitionState: Waiting
   blackRecognized: 0
@@ -4212,6 +4210,22 @@ MonoBehaviour:
   loose:
   - {fileID: 2100000, guid: ce086e352a6074acbb9e6f6093d392bc, type: 2}
   - {fileID: 2100000, guid: 860c3c3daa15e4a908c385bbb4a9f3f0, type: 2}
+--- !u!114 &266304609
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 266304601}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f32a4b8e2dea54be78ecc41221f9c70c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PhysicsReversi.Walk.OpenCellHints
+  recognition: {fileID: 266304605}
+  players: []
+  boardAlpha: 0.85
+  landingAlpha: 0.5
 --- !u!1001 &271095396
 PrefabInstance:
   m_ObjectHideFlags: 0

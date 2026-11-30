@@ -37,10 +37,8 @@ namespace PhysicsReversi.Walk
         [Range(0, .5f)] public float centeredDistance = .2f;
         [Tooltip("Trial (2026-11-28): only a stone put down or thrown by hand is confirmed, not one pushed into its cell. Capturing ends are still confirmed on the spot.")]
         public bool handPlacedOnly;
-        [Tooltip("Trial (2026-11-30): only a stone in a cell next to a rival's recognized stone, diagonals included, is confirmed. While a player holds a stone, the empty cells where it could be confirmed show their corner marks in that player's hint color.")]
+        [Tooltip("Trial (2026-11-30): only a stone in a cell next to a rival's recognized stone, diagonals included, is confirmed. OpenCellHints shows these cells while a player holds a stone.")]
         public bool requireRivalNeighbor;
-        [Tooltip("With Require Rival Neighbor: the corner marks of the cells open to black, to white, and to both while both hold a stone.")]
-        public Color blackHint = new Color(.12f, .12f, .14f, 1), whiteHint = Color.white, bothHint = new Color(.6f, .6f, .62f, 1);
         [Tooltip("Color of the corner marks around a confirmed stone. Other recognized cells keep the mark material's own color.")]
         public Color confirmedMark = new Color(.82f, .95f, .9f, 1);
         [Header("Current board")]
@@ -157,38 +155,14 @@ namespace PhysicsReversi.Walk
             // The marks of a cell deepen once its stone is confirmed there.
             if (confirmedLook == null) confirmedLook = new MaterialPropertyBlock();
             confirmedLook.SetColor(BaseColor, confirmedMark);
-            // While a player holds a stone, the empty cells where it could be confirmed show their marks
-            // in that player's color.
-            bool blackHolds = false, whiteHolds = false;
-            if (requireRivalNeighbor)
-            {
-                if (players == null) players = FindObjectsByType<WalkPlayer>();
-                foreach (var player in players)
-                {
-                    if (player == null || player.HeldStone == null) continue;
-                    if (player.playerId == 1) blackHolds = true; else if (player.playerId == 2) whiteHolds = true;
-                }
-                if (hintLooks == null) hintLooks = new[] { new MaterialPropertyBlock(), new MaterialPropertyBlock(), new MaterialPropertyBlock() };
-                hintLooks[0].SetColor(BaseColor, blackHint); hintLooks[1].SetColor(BaseColor, whiteHint); hintLooks[2].SetColor(BaseColor, bothHint);
-            }
             foreach (var cell in cells)
             {
                 if (cell == null || cell.marker == null) continue;
                 int id = Snapshot.Ids[cell.cellIndex];
-                if (id < 0)
-                {
-                    bool forBlack = blackHolds && RivalNeighbor.Has(Snapshot.Owners, cell.cellIndex, 1);
-                    bool forWhite = whiteHolds && RivalNeighbor.Has(Snapshot.Owners, cell.cellIndex, 2);
-                    cell.marker.enabled = forBlack || forWhite;
-                    cell.marker.SetPropertyBlock(forBlack && forWhite ? hintLooks[2] : forBlack ? hintLooks[0] : forWhite ? hintLooks[1] : null);
-                    continue;
-                }
-                cell.marker.SetPropertyBlock(stones[id].ConfirmedCell == cell.cellIndex ? confirmedLook : null);
+                cell.marker.SetPropertyBlock(id >= 0 && stones[id].ConfirmedCell == cell.cellIndex ? confirmedLook : null);
             }
         }
         bool[] wasConfirmed;
-        WalkPlayer[] players;
-        MaterialPropertyBlock[] hintLooks;
 
         // The middle of a cell in the world, at the height of the given point.
         Vector3 CellCenter(int cell, Vector3 at)

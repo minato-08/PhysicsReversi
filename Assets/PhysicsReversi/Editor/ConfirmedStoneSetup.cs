@@ -45,6 +45,10 @@ namespace PhysicsReversi.Editor
             recognition.requireCentered = true; recognition.handPlacedOnly = true;
             // 2026-11-30: and only in a cell next to a rival's stone, diagonals included.
             recognition.requireRivalNeighbor = true;
+            var hints = recognition.GetComponent<OpenCellHints>();
+            if (hints == null) hints = Undo.AddComponent<OpenCellHints>(recognition.gameObject);
+            Undo.RecordObject(hints, "Wire open cell hints");
+            hints.recognition = recognition;
             var look = recognition.GetComponent<LooseStoneLook>();
             if (look == null) look = Undo.AddComponent<LooseStoneLook>(recognition.gameObject);
             Undo.RecordObject(look, "Try loose stone look");
