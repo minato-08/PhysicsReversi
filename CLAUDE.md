@@ -70,7 +70,7 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
 
 #### Walk実行層
 
-`Assets/PhysicsReversi/Walk/`にあり、namespaceは`PhysicsReversi.Walk`。本筋のシーンは`Assets/Scenes/PhysicsReversiWalkFlat.unity`で、盤は平面（2026-10-06に決定）。マスがお椀型の`Assets/Scenes/PhysicsReversiWalk.unity`は消さずに残してあるが、使わない。更新も検証もしない。平面版のシーンは、お椀型のシーンの複製から作った。スクリプトは両方のシーンで共有していて、スクリプトの初期値はお椀型のころのまま。平面版のシーンが自分の値を持つ（押す強さ、`allowThrow`、`holdMultiplier`など）。決まっていないルールを試すときは、スイッチを初期状態でオフにしておき、平面版のシーン側で有効にする。
+`Assets/PhysicsReversi/Walk/`にあり、namespaceは`PhysicsReversi.Walk`。**2026-12-01から、使うシーンはトゥーン版の`Assets/Scenes/PhysicsReversiToon.unity`だけ**（ユーザーの判断）。ビルド一覧もトゥーン版だけにした。平面版の`PhysicsReversiWalkFlat.unity`はトゥーン版の複製元で、残してあるが使わない（消すかはユーザーが決める）。以下の平面版の記述は、トゥーン版が引き継いでいる作りの説明として読む。盤は平面（2026-10-06に決定）。マスがお椀型の`Assets/Scenes/PhysicsReversiWalk.unity`は消さずに残してあるが、使わない。更新も検証もしない。平面版のシーンは、お椀型のシーンの複製から作った。スクリプトは両方のシーンで共有していて、スクリプトの初期値はお椀型のころのまま。平面版のシーンが自分の値を持つ（押す強さ、`allowThrow`、`holdMultiplier`など）。決まっていないルールを試すときは、スイッチを初期状態でオフにしておき、平面版のシーン側で有効にする。
 
 - `WalkBoardRecognition`は、`FixedUpdate`で一定間隔ごとに石のメッシュ頂点を盤平面へ投影し、`BoardRules.Recognize`を呼んで`SnapshotUpdated`イベントを出す。静止判定はない。盤に接地している`OnBoard`の石は、動いていても毎回`CarryStone.ReadUpperFace`で`ownerId`を書き換える。盤の`cellWidth`（ワールド単位）は正規化座標へ変換している。認識のたびに全石の`CarryStone.TickConfirmation`を呼び、確定状態を進める。秒数は`confirmSeconds`と`loosenSeconds`。確定した石のマスは、四隅の印を`confirmedMark`の色に変えて示す。トゥーン版では四隅の印を出さず（`showMarks`オフ）、マスには何も示さない。未確定の石は黄色の縞で分かるため（2026-11-30。マスを明るくする・暗くする案は試してやめた）。マテリアルは共有のままで、色はMaterialPropertyBlockで上書きする。`holdMultiplier`が1より大きいときは、確定した石の重さを`CarryStone.SetHold`で変える。距離の設定は`fullHoldDistance`と`zeroHoldDistance`。`holdMultiplier`が1より大きいのは、平面版のシーンだけ。
 - 試している機能（2026-11-27、トゥーン版だけ）：`WalkBoardRecognition`の`snapToCenter`がオンなら、石が確定した瞬間に`CarryStone.SnapTo`でマスの中央へ物理的に寄せる（反転と同じくプレイヤー以外の動きなので、押された石は捕獲を起こさない）。`uniformHold`がオンなら、確定した石はすべて`holdMultiplier`の重さ。`requireCentered`がオンなら、中心から`centeredDistance`マス以内の石だけが確定する。`handPlacedOnly`がオンなら、手で置いた（置いた・投げた）石だけが確定する。`requireRivalNeighbor`がオンなら、相手の石（認識されている石）の隣、斜めを含む8方向のマスにある石だけが確定し、石を持っている間は、表示専用の`OpenCellHints`が、持ち石の真下のマスが置けるときだけ、そのマスを黄色（`Palette.Accent`）で点滅させる。値はメニューが入れる。盤全体には何も出さない。持ち石の真下には、`LandingRings`が石と同じ大きさの白い点線の円を出す。トゥーン版には影がない（太陽の影はなし、`ContactShadows`はオフ。盤の情報の邪魔になるので2026-11-30にやめた。`SPEC.md`の「影」）。メニュー`Apply Toon Look`を再実行すると太陽の影が戻るので、実行したらライトのShadowsをNoneに戻す。隣の判定は`RivalNeighbor`（純粋ルール層、2026-11-30）。手で置いたかは`CarryStone`の`HandPlacement`（純粋ルール層）が持ち、自分の離した動き以外の原因（`MotionOrigin`）で押されて別のマスへ移ると失う（2026-11-28）。`LooseStoneLook`が、盤の上の未確定の石の材質を、上面にうっすら黄色の模様を重ね、輪郭線を黄色にした版（トゥーンシェーダーの`_LooseColor`、無地・縞・水玉と点滅）に差し替える。確定した石は何も付けない。`OpenCellHints`の部品も含め、どれもメニュー`Try Confirmed Stone Snap and Loose Look (Trial)`（`ConfirmedStoneSetup.cs`）でオンにする。
@@ -108,7 +108,7 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
 
 平面版のシーン（本筋）:
 
-- 盤は床と同じ高さで、マスに当たり判定はない。石（半径1.3、厚さ0.36、重さ10）は床1枚の上に乗り、置いた位置にそのまま止まる。マスの幅は4なので、中心に置かれた石どうしの隙間は1.4。
+- 盤は床と同じ高さで、マスに当たり判定はない。石（半径1.3、厚さ0.36、重さ10。トゥーン版は2026-12-01から厚さ0.5を試し中で、メニュー`Set Toon Stone Thickness (Trial)`（`ToonStoneThicknessSetup.cs`）がプレハブを変えずにシーンの石だけ上書きする）は床1枚の上に乗り、置いた位置にそのまま止まる。マスの幅は4なので、中心に置かれた石どうしの隙間は1.4。
 - プレイヤーの当たりは細い（半径0.25、`stepOffset`は0.1）。そのため、プレイヤーは石に登れず、3つの手段（体で押す、構えた持ち石、投げ）がどれも起こせる。値は`FlatBoardSetup.cs`がシーンに入れる（押す強さ110、確定石の重さ最大4倍、`allowThrow`オン）。構えの力150と投げの速さ5〜20は、`CarryAuthority`の初期値。測定結果は`README.md`の「平面版で測ったこと」にある。
 - 押す強さ110は、固定されていない石だけが動く値。確定した石は、体では押しのけられない。
 - 重力は14で、標準の9.81とは違う。滑る石の減速は「摩擦係数 × 重力」の約2.2倍だった。力や速さの初期値は計算で決めず、Playで測って決める。

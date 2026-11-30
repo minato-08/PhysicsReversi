@@ -20,9 +20,9 @@ namespace PhysicsReversi.Editor
         const string ShadowsName = "Contact Shadows";
         const string OldShadowsName = "Stone Shadows"; // the group's name before figures had shadows
 
-        // World units. Must stay below half the stone's thickness (0.18).
-        const float StoneBevel = .13f;
-        const int StoneBevelSteps = 5;
+        // World units. Must stay below half the stone's thickness (ToonStoneThicknessSetup).
+        internal const float StoneBevel = .13f;
+        internal const int StoneBevelSteps = 5;
         // The frame is low enough that a stone sliding off the board passes over it without looking stuck.
         const float FrameWidth = .9f, FrameHeight = .16f;
 
@@ -109,8 +109,7 @@ namespace PhysicsReversi.Editor
             string path = Folder + "/ToonStone.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (mesh == null) { mesh = new Mesh { name = "Toon stone (black top - white bottom)" }; AssetDatabase.CreateAsset(mesh, path); }
-            FaceStoneSetup.Fill(mesh, StoneBevel, StoneBevelSteps);
-            EditorUtility.SetDirty(mesh);
+            ToonStoneThicknessSetup.FillMesh(mesh);
 
             int count = 0;
             foreach (var stone in root.GetComponentsInChildren<CarryStone>(true))

@@ -2,7 +2,7 @@
 
 物理演算で石を扱うリバーシのUnity試作です。2人のプレイヤーが1台のPC、1つの画面で同時に歩き回り、石を掴んで運び、盤に置きます。石は表が黒、裏が白の両面で、**いま上を向いている面**がその石の所属になります。手番はありません。黒と白は同時に動きます。
 
-Unity 6、URP、Input Systemを使っています。本筋のシーンは`Assets/Scenes/PhysicsReversiWalkFlat.unity`で、盤は平面です（「平面版のシーン」を参照）。マスがお椀型のシーン`Assets/Scenes/PhysicsReversiWalk.unity`も残してあります。ただし、2026-10-06に盤を平面と決めたので、お椀型のシーンは今後使わず、更新もしません。
+Unity 6、URP、Input Systemを使っています。2026-12-01から、使うシーンはトゥーン版の`Assets/Scenes/PhysicsReversiToon.unity`だけで、ビルド一覧にもトゥーン版だけを入れています。トゥーン版は平面版`Assets/Scenes/PhysicsReversiWalkFlat.unity`の複製から作ったので、下の「平面版のシーン」の作りを引き継いでいます。盤は平面です。石の厚さは、トゥーン版だけ0.5を試しています（メニュー`Set Toon Stone Thickness (Trial)`。プレハブと平面版は0.36のまま）。マスがお椀型のシーン`Assets/Scenes/PhysicsReversiWalk.unity`も残してあります。ただし、2026-10-06に盤を平面と決めたので、お椀型のシーンは今後使わず、更新もしません。
 
 この文書には、お椀型のシーンの説明がまだ残っています。「盤と石の物理」の節は、お椀型のシーンの作りと、そこで測った値です。平面に決めた理由の記録として残しています。
 
