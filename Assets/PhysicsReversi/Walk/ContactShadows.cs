@@ -25,6 +25,14 @@ namespace PhysicsReversi.Walk
         [Range(0, .8f)] public float softness = .3f;
         [Tooltip("Decor standing up from the table (the board frame). The shadow boxes reach up to its top, and a stone resting on it measures its height from there.")]
         public Bounds[] raised = new Bounds[0];
+        [Header("Held stones")]
+        [Tooltip("A held stone's shadow falls straight down, full size and crisp, to show where it would land (2026-11-30). Off: it slides along the sun and fades with height like any lifted stone.")]
+        public bool heldStraightDown = true;
+        [Range(0, 1)] public float heldAmount = .75f;
+        [Tooltip("The soft band starts at the stone's edge and fades outward, so the solid part stays where the stone would land. 0 is a sharp edge.")]
+        [Range(0, .8f)] public float heldSoftness = .3f;
+        [Tooltip("The held stone's shadow against the stone's own size. 1 is exactly where it would land.")]
+        [Range(.5f, 1.6f)] public float heldScale = 1;
         [Header("Player figures")]
         [Tooltip("Half width and half depth of the shadow under a figure (world). Wider than the torso (0.68), or the body hides it from the camera.")]
         public Vector2 figureSize = new Vector2(1.1f, .95f);
@@ -79,10 +87,16 @@ namespace PhysicsReversi.Walk
                 float lowest = p.y - Mathf.Abs(up.y) * halfThickness - Mathf.Sqrt(Mathf.Max(0, 1 - up.y * up.y)) * radius;
                 float ground = GroundAt(p);
                 float height = lowest - ground;
+                bool held = heldStraightDown && stone.status == StoneStatus.Held;
                 bool visible = stone.gameObject.activeInHierarchy && stone.status != StoneStatus.Removed
-                    && height > -.3f && height < fadeHeight && tableArea.Contains(new Vector2(p.x, p.z));
+                    && height > -.3f && (held || height < fadeHeight) && tableArea.Contains(new Vector2(p.x, p.z));
                 if (!visible) { Hide(i); continue; }
 
+                if (heldStraightDown && stone.status == StoneStatus.Held)
+                {
+                    Place(i, p, Quaternion.Euler(0, t.eulerAngles.y, 0), radius * heldScale, radius * heldScale, heldAmount, heldSoftness);
+                    continue;
+                }
                 float lift = Mathf.Clamp01(Mathf.Max(0, height) / fadeHeight);
                 // A tilted stone's footprint narrows along the direction it leans.
                 Vector3 lean = new Vector3(up.x, 0, up.z);
@@ -105,7 +119,8 @@ namespace PhysicsReversi.Walk
         }
 
         // The shadow's box: the disc's footprint across (a little wider for the soft edge), from just under the table to just over the frame.
-        void Place(int i, Vector3 at, Quaternion turn, float across, float along, float shade)
+        void Place(int i, Vector3 at, Quaternion turn, float across, float along, float shade) => Place(i, at, turn, across, along, shade, softness);
+        void Place(int i, Vector3 at, Quaternion turn, float across, float along, float shade, float softness)
         {
             block.SetFloat(AmountId, shade);
             block.SetFloat(SoftnessId, softness);

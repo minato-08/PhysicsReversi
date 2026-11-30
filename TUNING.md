@@ -162,8 +162,35 @@ Push Strengthの110は、固定されていない石は動き、確定した石�
 | Full Hold Distance | マスの中心からこの距離までは、Hold Multiplierがそのまま効く | マス | 0.1 | 0.1 |
 | Zero Hold Distance | マスの中心からこの距離で、重さが元に戻る。辺の中点が0.5 | マス | 0.45 | 0.45 |
 | Confirmed Mark | 確定した石のマスの、四隅の印の色。アルファが濃さ | 色 | 淡い緑 | 淡い緑 |
+| Snap To Center | 試している機能。オンにすると、石が確定した瞬間に、マスの中央へ滑って寄る。寄る動きで押された石は、捕獲を起こさない | — | オン（トゥーン版） | オフ |
+| Snap Seconds | 中央へ寄るのにかかる時間 | 秒 | 0.25 | 0.25 |
+| Uniform Hold | 試している機能。オンにすると、確定した石はすべてHold Multiplierの重さになる（中心からの距離を見ない） | — | オン（トゥーン版） | オフ |
+| Require Centered | 試している機能。オンにすると、マスの中心からCentered Distance以内にある石だけが確定する。離れている間は、確定までの時間が数えられない。すでに確定した石は、これでは未確定に戻らない | — | オン（トゥーン版） | オフ |
+| Centered Distance | Require Centeredのとき、確定できる中心からの距離。辺の中点が0.5。石の半径は約0.33 | マス | 0.2 | 0.2 |
+| Hand Placed Only | 試している機能。オンにすると、手で置いた石（短く押して置いた石と、投げた石）だけが確定する。体や別の石に押されて別のマスへ移った石は、もう一度手で置くまで確定しない。押されても同じマスに留まった石は、手で置いた石のまま。初期配置の石は手で置いた扱い。捕獲を起こした並びの両端は、これまでどおりその場で確定する | — | オン（トゥーン版） | オフ |
+| Require Rival Neighbor | 試している機能。オンにすると、相手の石の隣（斜めを含む）のマスにある石だけが確定する。相手の石は、盤に認識されていれば確定していなくても数える。石を持っている間、持ち石の真下のマスが置けるなら`Open Cell Hints`が黄色で点滅させる | — | オン（トゥーン版） | オフ |
+| Open Cell Hints: Alpha | Require Rival Neighborのとき、持っている石の真下の置けるマスを黄色で塗る、点滅のいちばん明るいときの不透明度 | 0〜1 | 0.35 | 0.35 |
+| Open Cell Hints: Dimmest | 点滅のいちばん暗いときの不透明度（Alphaに対する割合） | 0〜1 | 0.3 | 0.3 |
+| Open Cell Hints: Blinks Per Second | 1秒あたりの点滅の回数。0で点滅しない | 回 | 2.5 | 2.5 |
+| Contact Shadows: Held Straight Down | オンにすると、持っている石の影が、太陽の向きにずれず真下に落ち、高さで薄くならない。「ここに落ちる」という印 | — | オン | オン |
+| Contact Shadows: Held Amount / Held Softness / Held Scale | 持っている石の影の濃さ、縁のぼかし（石の縁から外へぼける。0でくっきり）、石に対する大きさ（1で落ちる位置ちょうど） | — | 0.75 / 0.3 / 1 | 0.75 / 0.3 / 1 |
+
+確定しない理由は、石のInspectorの`Recognition`に出ます。`pushed in`は押されて入った石、`off the middle`は中心から離れすぎた石、`no rival beside it`は隣に相手の石がない石です。
 
 `Current board`の下の値（認識の状態、黒と白の数、確定した石の数）は、Play中の様子を見るための表示です。変えても意味はありません。
+
+### 未確定の石の模様（Loose Stone Look、トゥーン版だけ）
+
+盤の上のまだ確定していない石の上面に、うっすらと模様を重ね、輪郭線を黄色にします。確定した石は何も付きません。描くのはトゥーンシェーダーで、未確定の石だけ、材質を模様の付いた版（`WalkAssets/Toon/ToonStoneBlack Loose.mat`、`ToonStoneWhite Loose.mat`）に差し替えます。模様は、この2つの材質の次の値で変えます。Play中に変えた値も材質に残ります。メニュー`Try Confirmed Stone Snap and Loose Look (Trial)`を実行し直すと、コードの値（`ConfirmedStoneSetup.cs`の`Pattern`と`Blink`）に戻ります。
+
+| 項目 | 内容 | 黒の面 | 白の面 |
+|---|---|---|---|
+| Loose Overlay Color | 模様の色。アルファが濃さ。黄色は掴める石の輪郭と同じ色で、「掴める」の印としてそろえている | 黄、0.4 | 黄、0.75 |
+| Outline Color | 輪郭線の色。未確定の石は黄色（確定した石はプラム） | 黄 | 黄 |
+| Outline Pull Toward Camera | 輪郭線を描く位置を、カメラへ向かってこれだけ近づける（m）。画面上の位置と太さは変わらない。0にすると、石の手前の縁で輪郭線が盤に隠れる。大きすぎる（0.4を超える）と、輪郭線用に膨らませた石の底面が上面より手前に出て、石が輪郭線の色で塗りつぶされる。石の4つの材質（確定・未確定、黒・白）とも同じ値 | 0.18 | 0.18 |
+| Loose Overlay Pattern | 模様の形。Plain（無地）、Stripes（斜めの縞）、Dots（水玉） | Stripes | Stripes |
+| Loose Overlay Density | 模様の細かさ（石の幅あたりの繰り返しの数） | 7 | 7 |
+| Loose Overlay Blink | 1秒あたりの点滅の回数。0なら点滅しない | 0 | 0 |
 
 ## 5. `Rules and local input`のWalk Capture Controller
 
