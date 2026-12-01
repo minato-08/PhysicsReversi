@@ -76,11 +76,15 @@ namespace PhysicsReversi.Editor
             var behindScaler = behind.GetComponent<CanvasScaler>(); behindScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             behindScaler.referenceResolution = new Vector2(1280, 720); behindScaler.matchWidthOrHeight = .5f;
             hud.behindBlur = behindCanvas;
-            BuildControls(behind.transform, true);
-            BuildControls(behind.transform, false);
+            var bot = Find<WalkBot>(scene);
+            hud.bot = bot; Undo.RecordObject(match, "Choose how to play"); match.bot = bot;
+            hud.controls = new[] { BuildControls(behind.transform, true).gameObject, BuildControls(behind.transform, false).gameObject };
+            BuildCpPlates(behind.transform, hud);
             BuildCountdown(root.transform, behind.transform, hud);
             BuildTimeUp(root.transform, hud);
             BuildResult(root.transform, hud);
+            BuildChoose(root.transform, hud);
+            BuildMatchHints(root.transform, hud);
 
             EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); AssetDatabase.SaveAssets();
             Selection.activeGameObject = root;
@@ -184,7 +188,7 @@ namespace PhysicsReversi.Editor
 
         // The controls stay on screen for the whole match (UI.md), mirrored about the middle of the
         // screen: keys on the outer edge, words inside. No panel, no player colour: white letters edged in plum.
-        static void BuildControls(Transform parent, bool black)
+        static RectTransform BuildControls(Transform parent, bool black)
         {
             var group = Node(parent, black ? "Controls Black" : "Controls White", new Vector2(black ? 0 : 1, 0), new Vector2(black ? 26 : -26, 16), Vector2.zero);
             group.pivot = new Vector2(black ? 0 : 1, 0);
@@ -214,6 +218,84 @@ namespace PhysicsReversi.Editor
             first.GetComponent<HorizontalLayoutGroup>().childAlignment = black ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
             foreach (Transform part in first)
                 if (part.GetComponent<TMP_Text>() != null) part.gameObject.AddComponent<LayoutElement>().minHeight = KeySize;
+            return group;
+        }
+
+        // In a CP's corner its controls give way to a plate: "WHITE: CP" in milk on ink (2026-12-01).
+        static void BuildCpPlates(Transform parent, MatchHud hud)
+        {
+            hud.cpPlates = new GameObject[2]; hud.cpPlateTexts = new TMP_Text[2];
+            for (int i = 0; i < 2; i++)
+            {
+                bool black = i == 0;
+                var plate = Label(parent, black ? "CP Plate Black" : "CP Plate White", black ? "BLACK: CP" : "WHITE: CP", 24, Ink, Milk, Vector2.zero, new Vector2(black ? 0 : 1, 0));
+                plate.anchorMin = plate.anchorMax = new Vector2(black ? 0 : 1, 0);
+                plate.anchoredPosition = new Vector2(black ? 26 : -26, 26);
+                hud.cpPlates[i] = plate.gameObject; hud.cpPlateTexts[i] = plate.Find("Inside/Text").GetComponent<TMP_Text>();
+                plate.gameObject.SetActive(false);
+            }
+        }
+
+        // Small at the bottom during a match: Esc or Start for the title. Watching two CPs, a bigger
+        // blinking line instead: any of F, H or A goes back to the title, to play.
+        static void BuildMatchHints(Transform parent, MatchHud hud)
+        {
+            var toTitle = HintLine(parent, "To Title", 1, 12);
+            Prompt(toTitle, "Key Esc", "keyboard_escape", KeySize, false); Word(toTitle, "/"); Prompt(toTitle, "Pad Start", "xbox_button_menu", KeySize, true); Word(toTitle, "Title");
+            hud.toTitleHint = toTitle.gameObject; toTitle.gameObject.SetActive(false);
+            var demo = HintLine(parent, "Demo Play", 1.5f, 30);
+            Word(demo, "Press"); Key(demo, "F"); Key(demo, "H"); Word(demo, "or"); Pad(demo); Word(demo, "to play");
+            hud.demoHint = demo.gameObject.AddComponent<CanvasGroup>(); demo.gameObject.SetActive(false);
+        }
+
+        static RectTransform HintLine(Transform parent, string name, float scale, float bottom)
+        {
+            var hint = Node(parent, name, new Vector2(.5f, 0), Vector2.zero, Vector2.zero);
+            hint.pivot = new Vector2(.5f, 0); hint.anchoredPosition = new Vector2(0, bottom);
+            hint.localScale = Vector3.one * scale;
+            var line = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
+            line.spacing = 6; line.childAlignment = TextAnchor.MiddleCenter;
+            line.childControlWidth = line.childControlHeight = true; line.childForceExpandWidth = line.childForceExpandHeight = false;
+            Fit(hint.gameObject);
+            return hint;
+        }
+
+        // Choosing how to play (UI.md, proposal C of 2026-12-01): after the title, over its blur, a
+        // heading and three cards, one per mode, each with only the mode's name. The picked card is
+        // milk inside a breathing yellow ring with no outline (MatchHud).
+        static void BuildChoose(Transform parent, MatchHud hud)
+        {
+            var group = Node(parent, "Choose", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+            Stretch(group, 0, 0);
+            var shade = Node(group, "Shade", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); Stretch(shade, 0, 0);
+            var shadeImage = shade.gameObject.AddComponent<Image>(); shadeImage.color = Palette.Fade(Ink, .35f); shadeImage.raycastTarget = false;
+            var heading = Text(group, "Heading", "HOW TO PLAY?", 72, Milk, heavy, TextAlignmentOptions.Center);
+            heading.rectTransform.anchorMin = heading.rectTransform.anchorMax = new Vector2(.5f, 1);
+            heading.rectTransform.anchoredPosition = new Vector2(0, -92); heading.rectTransform.sizeDelta = new Vector2(900, 90);
+
+            // Only the modes' names (2026-12-01: nothing more on the cards).
+            var modes = new[] { "2 PLAYERS", "VS CP", "CP VS CP" };
+            const float w = 330, h = 120;
+            hud.choiceCards = new MatchHud.ChoiceCard[modes.Length];
+            for (int i = 0; i < modes.Length; i++)
+            {
+                var card = Node(group, "Card " + modes[i], new Vector2(.5f, .5f), new Vector2((i - 1) * (w + 30), -10), new Vector2(w, h));
+                // Behind the card: the ring, plain yellow with no outline, seen round the card's edge.
+                // 7 px of yellow round the card at rest (13 px tried first: too heavy, 2026-12-01).
+                var ring = Node(card, "Ring", new Vector2(.5f, .5f), Vector2.zero, new Vector2(w + 14, h + 14));
+                Rounded(ring, Palette.Accent, 26 + 7);
+                var frame = Box(card, "Frame", new Vector2(w + 10, h + 10), Vector2.zero, Milk, 5, 26 + 5, out var face);
+                var label = Text(face, "Mode", modes[i], 40, Plum, plain, TextAlignmentOptions.Center);
+                Stretch(label.rectTransform, 0, 4);
+                hud.choiceCards[i] = new MatchHud.ChoiceCard { ring = ring, frame = frame.GetComponent<Image>(), face = face.GetComponent<Image>(), texts = new[] { label } };
+            }
+
+            var hint = HintLine(group, "Choose Keys", 1.3f, 26);
+            Key(hint, "A"); Key(hint, "D"); Word(hint, "/"); Key(hint, "J"); Key(hint, "L"); Word(hint, "/"); Stick(hint); Word(hint, "Choose");
+            Word(hint, "   "); Key(hint, "F"); Key(hint, "H"); Word(hint, "/"); Pad(hint); Word(hint, "Start");
+            Word(hint, "   "); Prompt(hint, "Key Esc", "keyboard_escape", KeySize, false); Word(hint, "/"); Prompt(hint, "Pad B", "xbox_button_b", KeySize, true); Word(hint, "Back");
+
+            hud.choose = group.gameObject; group.gameObject.SetActive(false);
         }
 
         static void BuildCountdown(Transform parent, Transform behind, MatchHud hud)
@@ -227,7 +309,7 @@ namespace PhysicsReversi.Editor
             var pinGroup = Node(behind, "Pins", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
             Stretch(pinGroup, 0, 0);
             hud.pinGroup = pinGroup.gameObject; pinGroup.gameObject.SetActive(false);
-            hud.pins = new RectTransform[2];
+            hud.pins = new RectTransform[2]; hud.pinNames = new TMP_Text[2]; hud.pinFaces = new Image[2];
             for (int i = 0; i < 2; i++)
             {
                 bool black = i == 0;
@@ -236,8 +318,10 @@ namespace PhysicsReversi.Editor
                 var arrow = Node(pin, "Arrow", new Vector2(.5f, 0), Vector2.zero, new Vector2(20, 13));
                 arrow.pivot = new Vector2(.5f, 0);
                 var arrowImage = arrow.gameObject.AddComponent<Image>(); arrowImage.sprite = triangle; arrowImage.color = Plum; arrowImage.raycastTarget = false;
-                Label(pin, "Name", black ? "BLACK" : "WHITE", 20, black ? Ink : Milk, black ? Milk : Plum, new Vector2(0, 12), new Vector2(.5f, 0));
+                var name = Label(pin, "Name", black ? "BLACK" : "WHITE", 20, black ? Ink : Milk, black ? Milk : Plum, new Vector2(0, 12), new Vector2(.5f, 0));
                 hud.pins[i] = pin;
+                hud.pinNames[i] = name.Find("Inside/Text").GetComponent<TMP_Text>();
+                hud.pinFaces[i] = name.Find("Inside/Back").GetComponent<Image>();
             }
             hud.countdown = group.gameObject; hud.countdownNumber = number; hud.countdownIntro = intro.gameObject;
             group.gameObject.SetActive(false);
