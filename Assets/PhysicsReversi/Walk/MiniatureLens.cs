@@ -39,8 +39,8 @@ namespace PhysicsReversi.Walk
         public float tableOffset = .02f;
         [Header("Blur")]
         [Range(0, 1)] public float strength = 1f;
-        [Tooltip("The largest blur's radius, in pixels of a 1080-pixel-high picture (it scales with the screen).")]
-        [Range(4, 48)] public float radius = 24f;
+        [Tooltip("Blur width. The same scale as the earlier cross-fade version (texels of its blurred copies between taps); the blur keeps its share of the picture at any screen size.")]
+        [Range(.5f, 4)] public float spread = 2f;
 
         static readonly int Focus = Shader.PropertyToID("_MiniatureFocus");
         static readonly int Band = Shader.PropertyToID("_MiniatureBand");
@@ -87,7 +87,7 @@ namespace PhysicsReversi.Walk
             Shader.SetGlobalVector(Axis, new Vector4(flat.x, flat.z, 0, 0));
             // 3. The table top's height, and how far off it stays sharp.
             Shader.SetGlobalVector(Ground, new Vector4(centre.y - tableOffset, belowFalloff, aboveKept, aboveFalloff));
-            Shader.SetGlobalVector(Params, new Vector4(strength, radius, 0, 0));
+            Shader.SetGlobalVector(Params, new Vector4(strength, spread, 0, 0));
         }
     }
 }

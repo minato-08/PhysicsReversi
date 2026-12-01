@@ -2,7 +2,9 @@
 // Used by MiniatureBlurFeature with values from MiniatureLens. Each pixel is blurred over a disc whose
 // size grows with how out of focus it is (a gather, like a lens), instead of cross-fading a sharp picture
 // with a blurred one: a cross-fade left a crisp outline with a soft haze laid over it, and smeared sharp
-// things' colours into the blur around them (2026-12-01).
+// things' colours into the blur around them (2026-12-01). The blur's size follows the cross-fade's tuning:
+// with `spread` it grows from sharp to the half-size blur's width over the first half of the defocus, and on
+// to the quarter-size blur's width over the second (sizes measured from that version's 9-tap Gaussians).
 //  Pass 0 (half size): how out of focus each pixel is goes into alpha; the colour leans to the blurrier pixels.
 //  Pass 1 (half size): gather over a disc of that size; a neighbour only counts if its own blur reaches here,
 //                      so in-focus things do not bleed into the blur beside them.
@@ -31,11 +33,18 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
         // Height off the table top (the tilt-shift focus plane). x: the table top's height; y: how far below
         // it the blur grows to full; z: height above it kept sharp (figures, held stones); w: how far above that.
         float4 _MiniatureGround;
-        // x: strength 0..1; y: the largest blur's radius, in pixels of a 1080-pixel-high picture.
+        // x: strength 0..1; y: spread, the blur width (MiniatureLens.spread, tuned with the cross-fade version).
         float4 _MiniatureParams;
         TEXTURE2D_X(_MiniatureBlurTex);
 
         #define GATHER_TAPS 64
+        // The cross-fade version's two blurs, as Gaussian widths (sigma) in full-size pixels per unit of spread:
+        // its 9 taps have a sigma of 1.69 steps, a step was `spread` texels of the half-size copy (2 pixels),
+        // and the wide one added the same at quarter size (4 pixels) on top: sqrt(3.38^2 + 6.76^2) = 7.56.
+        #define SIGMA_SOFT 3.38
+        #define SIGMA_WIDE 7.56
+        // How far out the gather reaches, in sigmas (beyond this the Gaussian adds little).
+        #define REACH 2.0
         #define GOLDEN_ANGLE 2.39996323
 
         // How out of focus the point seen at uv is, 0 (sharp) .. 1 (the largest blur).
@@ -64,8 +73,13 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
             return saturate(max(max(lens, band), max(below, above)) * _MiniatureParams.x);
         }
 
-        // The largest blur's radius in texels of a picture `height` pixels high.
-        float MaxRadius(float height) { return _MiniatureParams.y * height / 1080.0; }
+        // The blur's width (sigma) for defocus t, in texels of a picture `height` pixels high. The tuning was
+        // done on a 1080-pixel-high Game view; the blur keeps the same share of the picture at other sizes.
+        float Sigma(float t, float height)
+        {
+            float sigma = t < .5 ? lerp(0, SIGMA_SOFT, t * 2) : lerp(SIGMA_SOFT, SIGMA_WIDE, t * 2 - 1);
+            return sigma * _MiniatureParams.y * height / 1080.0;
+        }
         ENDHLSL
 
         Pass
@@ -102,22 +116,28 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
             {
                 float2 uv = input.texcoord;
                 half4 centre = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, uv);
-                float maxRadius = MaxRadius(_BlitTexture_TexelSize.w);
-                float radius = centre.a * maxRadius;
+                float height = _BlitTexture_TexelSize.w * 2; // the full-size picture's height
+                float sigma = Sigma(centre.a, height) * .5;    // in half-size texels
+                float radius = sigma * REACH;
                 if (radius < .5) return centre;
 
                 float3 sum = centre.rgb;
                 float weight = 1;
+                // Turn the spiral a different way at each pixel, so a sharp edge inside the disc does not show
+                // as a few faint copies (stripes) but as a fine grain, which the Smooth pass then evens out.
+                float2 pixel = input.positionCS.xy;
+                float turn = frac(52.9829189 * frac(dot(pixel, float2(.06711056, .00583715)))) * 6.2831853;
                 UNITY_LOOP
                 for (int i = 0; i < GATHER_TAPS; i++)
                 {
                     // A golden-angle spiral fills the disc evenly.
                     float r = sqrt((i + .5) / GATHER_TAPS) * radius;
-                    float angle = i * GOLDEN_ANGLE;
+                    float angle = i * GOLDEN_ANGLE + turn;
                     float2 offset = float2(cos(angle), sin(angle)) * r;
                     half4 tap = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv + offset * _BlitTexture_TexelSize.xy, 0);
-                    // Counts only if the neighbour's own blur reaches this far: in-focus things stay put.
-                    float w = saturate(tap.a * maxRadius - r + 1);
+                    // Gaussian-weighted, like the cross-fade's blurs; and counts only if the neighbour's own blur
+                    // reaches this far, so in-focus things stay put.
+                    float w = exp(-.5 * r * r / (sigma * sigma)) * saturate(Sigma(tap.a, height) * .5 * REACH - r + 1);
                     sum += tap.rgb * w;
                     weight += w;
                 }
@@ -155,10 +175,10 @@ Shader "Hidden/PhysicsReversi/MiniatureBlur"
                 float2 uv = input.texcoord;
                 half4 sharp = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, uv);
                 half4 soft = SAMPLE_TEXTURE2D_X(_MiniatureBlurTex, sampler_LinearClamp, uv);
-                // The blur's radius here in full-size pixels; hand over to the blurred copy within 2 of them,
+                // The blur's width here in full-size pixels; hand over to the blurred copy within 1 of them,
                 // where the two hardly differ, so no sharp outline shows through a soft one.
-                float radius = Defocus(uv) * MaxRadius(_BlitTexture_TexelSize.w);
-                return half4(lerp(sharp.rgb, soft.rgb, saturate(radius * .5)), sharp.a);
+                float sigma = Sigma(Defocus(uv), _BlitTexture_TexelSize.w);
+                return half4(lerp(sharp.rgb, soft.rgb, saturate(sigma)), sharp.a);
             }
             ENDHLSL
         }
