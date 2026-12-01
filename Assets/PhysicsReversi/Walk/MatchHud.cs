@@ -46,7 +46,7 @@ namespace PhysicsReversi.Walk
         public sealed class ChoiceCard
         {
             public RectTransform ring;
-            // The plum edge and the face inside it. An unpicked card is plum and see-through as a whole:
+            // The edge and the face inside it. An unpicked card is plum and see-through as a whole:
             // its edge fades with it and its face is clear, or the edge would show solid behind the face.
             public Image frame, face;
             [Tooltip("Turn plum on the picked card, milk on the others.")]
@@ -213,8 +213,8 @@ namespace PhysicsReversi.Walk
             }
         }
 
-        // The picked card gets the yellow ring, breathing (it swells and shrinks, never blinks), a milk
-        // face and plum words; the others are plum, see-through, with milk words.
+        // The picked card gets the yellow ring, breathing (it swells and shrinks, never blinks), a yellow
+        // edge, a milk face and a plum name; the others are plum, see-through, with a milk name.
         void UpdateChoose(WalkMatch.Phase phase)
         {
             bool choosing = phase == WalkMatch.Phase.Choose;
@@ -230,7 +230,8 @@ namespace PhysicsReversi.Walk
                     SetActive(card.ring.gameObject, picked);
                     card.ring.localScale = Vector3.one * (1 + ringSwell * breath);
                 }
-                if (card.frame != null) card.frame.color = picked ? Palette.Outline : Palette.Fade(Palette.Outline, .78f);
+                // The picked card's edge is yellow too, so nothing dark runs round the yellow ring.
+                if (card.frame != null) card.frame.color = picked ? Palette.Accent : Palette.Fade(Palette.Outline, .78f);
                 if (card.face != null) card.face.color = picked ? Palette.StoneWhite : Palette.Fade(Palette.Outline, 0);
                 if (card.texts != null) foreach (var text in card.texts) if (text != null) text.color = picked ? Palette.Outline : Palette.StoneWhite;
             }

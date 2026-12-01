@@ -261,9 +261,8 @@ namespace PhysicsReversi.Editor
         }
 
         // Choosing how to play (UI.md, proposal C of 2026-12-01): after the title, over its blur, a
-        // heading and three cards, one per mode. Each card names its mode and shows who plays black and
-        // white as boxed words: P1 in the black figure's coral, P2 in the white's sky, CP in ink (CP1
-        // and CP2 when both are). The picked card is milk with a breathing yellow ring (MatchHud).
+        // heading and three cards, one per mode, each with only the mode's name. The picked card is
+        // milk inside a breathing yellow ring with no outline (MatchHud).
         static void BuildChoose(Transform parent, MatchHud hud)
         {
             var group = Node(parent, "Choose", new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
@@ -274,44 +273,20 @@ namespace PhysicsReversi.Editor
             heading.rectTransform.anchorMin = heading.rectTransform.anchorMax = new Vector2(.5f, 1);
             heading.rectTransform.anchoredPosition = new Vector2(0, -92); heading.rectTransform.sizeDelta = new Vector2(900, 90);
 
-            var cards = new (string mode, string black, string white, string sub)[]
+            // Only the modes' names (2026-12-01: nothing more on the cards).
+            var modes = new[] { "2 PLAYERS", "VS CP", "CP VS CP" };
+            const float w = 330, h = 120;
+            hud.choiceCards = new MatchHud.ChoiceCard[modes.Length];
+            for (int i = 0; i < modes.Length; i++)
             {
-                ("2 PLAYERS", "P1", "P2", "Black: WASD + F, pad 1\nWhite: IJKL + H, pad 2"),
-                ("VS CP", "P1", "CP", "You play Black\nWASD + F, or a pad"),
-                ("CP VS CP", "CP1", "CP2", "Watch two CPs play\nAny button: back to title"),
-            };
-            const float w = 330, h = 400;
-            hud.choiceCards = new MatchHud.ChoiceCard[cards.Length];
-            for (int i = 0; i < cards.Length; i++)
-            {
-                var (mode, black, white, sub) = cards[i];
-                var card = Node(group, "Card " + mode, new Vector2(.5f, .5f), new Vector2((i - 1) * (w + 30), -10), new Vector2(w, h));
-                // Behind the card: the ring, a plum edge round yellow, seen only round the card's edge.
-                var ring = Box(card, "Ring", new Vector2(w + 34, h + 34), Vector2.zero, Palette.Accent, 4, 26 + 17, out _);
+                var card = Node(group, "Card " + modes[i], new Vector2(.5f, .5f), new Vector2((i - 1) * (w + 30), -10), new Vector2(w, h));
+                // Behind the card: the ring, plain yellow with no outline, seen round the card's edge.
+                var ring = Node(card, "Ring", new Vector2(.5f, .5f), Vector2.zero, new Vector2(w + 26, h + 26));
+                Rounded(ring, Palette.Accent, 26 + 13);
                 var frame = Box(card, "Frame", new Vector2(w + 10, h + 10), Vector2.zero, Milk, 5, 26 + 5, out var face);
-                var texts = new System.Collections.Generic.List<TMP_Text>();
-                var label = Text(face, "Mode", mode, 36, Plum, plain, TextAlignmentOptions.Center);
-                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f, 1);
-                label.rectTransform.anchoredPosition = new Vector2(0, -56); label.rectTransform.sizeDelta = new Vector2(w, 48);
-                texts.Add(label);
-                for (int side = 0; side < 2; side++)
-                {
-                    string word = side == 0 ? black : white;
-                    Color fill = word.StartsWith("CP") ? Ink : side == 0 ? Palette.PlayerBlack : Palette.PlayerWhite;
-                    var tag = Box(face, "Tag " + (side == 0 ? "Black" : "White"), new Vector2(104, 62), new Vector2(side == 0 ? -64 : 64, 36), fill, 4, 14, out var tagInside);
-                    var tagText = Text(tagInside, "Text", word, 32, Milk, outlined, TextAlignmentOptions.Center);
-                    Stretch(tagText.rectTransform, 0, 2);
-                    var caption = Text(face, side == 0 ? "Black" : "White", side == 0 ? "BLACK" : "WHITE", 15, Plum, plain, TextAlignmentOptions.Center);
-                    caption.rectTransform.anchoredPosition = new Vector2(side == 0 ? -64 : 64, -12); caption.rectTransform.sizeDelta = new Vector2(120, 22);
-                    texts.Add(caption);
-                }
-                var subText = Text(face, "About", sub, 19, Plum, plain, TextAlignmentOptions.Center);
-                subText.rectTransform.anchorMin = subText.rectTransform.anchorMax = new Vector2(.5f, 0);
-                subText.rectTransform.anchoredPosition = new Vector2(0, 74); subText.rectTransform.sizeDelta = new Vector2(w - 20, 60);
-                subText.lineSpacing = 8;
-                texts.Add(subText);
-                ring.SetAsFirstSibling();
-                hud.choiceCards[i] = new MatchHud.ChoiceCard { ring = ring, frame = frame.GetComponent<Image>(), face = face.GetComponent<Image>(), texts = texts.ToArray() };
+                var label = Text(face, "Mode", modes[i], 40, Plum, plain, TextAlignmentOptions.Center);
+                Stretch(label.rectTransform, 0, 4);
+                hud.choiceCards[i] = new MatchHud.ChoiceCard { ring = ring, frame = frame.GetComponent<Image>(), face = face.GetComponent<Image>(), texts = new[] { label } };
             }
 
             var hint = HintLine(group, "Choose Keys", 1.3f, 26);
