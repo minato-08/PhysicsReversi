@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PhysicsReversi.Walk
 {
     // The miniature look's focus (2026-12-01). Three ways a point goes out of focus, the strongest wins,
-    // and MiniatureBlurFeature blurs it more the further out it is (sharp -> soft -> wide):
+    // and MiniatureBlurFeature blurs it over a wider disc the further out it is:
     //  1. Depth of field: the lens is focused at the board's centre; blur grows with |d - focus| / d past
     //     what the board's own corners need, so the room behind and anything close to the camera soften.
     //  2. Tilt-shift: the focus plane is laid along the table top, so a band across the screen stays sharp;
@@ -39,7 +39,7 @@ namespace PhysicsReversi.Walk
         public float tableOffset = .02f;
         [Header("Blur")]
         [Range(0, 1)] public float strength = 1f;
-        [Tooltip("Blur width, in pixels of the blurred copies between taps.")]
+        [Tooltip("Blur width. The same scale as the earlier cross-fade version (texels of its blurred copies between taps); the blur keeps its share of the picture at any screen size.")]
         [Range(.5f, 4)] public float spread = 2f;
 
         static readonly int Focus = Shader.PropertyToID("_MiniatureFocus");
