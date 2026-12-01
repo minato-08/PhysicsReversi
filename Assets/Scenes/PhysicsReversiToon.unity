@@ -6339,9 +6339,9 @@ MonoBehaviour:
   turnHeldStoneToHolderColor: 1
   allowThrow: 1
   tapSeconds: 0.2
-  chargeSeconds: 1.2
-  minThrowSpeed: 5
-  maxThrowSpeed: 20
+  chargeSeconds: 1
+  minThrowSpeed: 10
+  maxThrowSpeed: 30
   readyHeight: 0.12
   readyForce: 150
   readyWeight: 0.025
@@ -6497,11 +6497,11 @@ MonoBehaviour:
   edgeFaceTolerance: 0.1
   confirmSeconds: 1.5
   loosenSeconds: 0.5
-  holdMultiplier: 4
+  holdMultiplier: 2.5
   fullHoldDistance: 0.1
   zeroHoldDistance: 0.45
   snapToCenter: 1
-  snapSeconds: 0.25
+  snapSeconds: 0.15
   uniformHold: 1
   requireCentered: 1
   centeredDistance: 0.2
@@ -6529,7 +6529,7 @@ MonoBehaviour:
   recognition: {fileID: 266304605}
   blackMaterial: {fileID: 2100000, guid: d466a502403049b42863183e50b52f08, type: 2}
   whiteMaterial: {fileID: 2100000, guid: e61c36fe8aa009f438be6ba97baaf6d2, type: 2}
-  flipDuration: 0.61
+  flipDuration: 0.5
   flipHeight: 1.8
   captureAxis: {x: 1, y: 0, z: 0}
   lineBreakSeconds: 0.15
@@ -6650,7 +6650,7 @@ MonoBehaviour:
   cellClearance: 1.8
   stuckSeconds: 0.6
   giveUpSeconds: 12
-  throwChance: 0.3
+  throwChance: 0.173
   throwCharge: {x: 0.8, y: 1}
   throwDistance: 4.9
   laneClearance: 2.7
@@ -21834,8 +21834,8 @@ MonoBehaviour:
   heightKept: 4
   lensFalloff: 0.12
   margin: 1
-  nearFalloff: 7
-  farFalloff: 7
+  nearFalloff: 20
+  farFalloff: 20
   belowFalloff: 18
   aboveKept: 4
   aboveFalloff: 10
@@ -43758,18 +43758,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf15f29c443ba4b1989ffcbed861621e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsReversi.Walk.PlayerTuning
-  moveSpeed: 6
+  moveSpeed: 9
   turnSpeed: 540
-  pushStrength: 110
+  stepHeight: 0.6
   walkableArea: {fileID: 197944956}
-  liftSeconds: {x: 0.16, y: 0.26}
+  liftSeconds: {x: 0.16, y: 0.22}
   liftArc: 0.8
-  swayStiffness: 13
-  swayDamping: 0.4
-  swayAmount: 0.5
+  swayStiffness: 16
+  swayDamping: 0.526
+  swayAmount: 0.305
   swayLimit: 0.4
   swayTilt: 28
-  stepRate: 3.2
+  stepRate: 4
   bobHeight: 0.12
   waddle: 7
   footStride: 0.28
