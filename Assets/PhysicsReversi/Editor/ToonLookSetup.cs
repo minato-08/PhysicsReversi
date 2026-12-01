@@ -71,12 +71,10 @@ namespace PhysicsReversi.Editor
             RenderSettings.ambientEquatorColor = Palette.SkyHorizon;
             RenderSettings.ambientGroundColor = Palette.GroundAmbient;
             RenderSettings.skybox = null;
-            // A warm haze that only reaches the room below and behind the table, pushing it back
-            // so the table reads as the near, sharp layer. The camera is about 60 from the board
-            // and 76 from the far corner of the table; nearer fog washed the board out (2026-11-25).
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = Palette.Haze;
-            RenderSettings.fogStartDistance = 80; RenderSettings.fogEndDistance = 230;
+            // No haze since 2026-12-01 (the miniature look): colours that fade with distance mean a thick layer
+            // of air, so a large place; without it the table reads as small. The miniature blur pushes the room
+            // back instead. The haze it had: linear from 80 (the table's far corner is 76) to 230, Palette.Haze.
+            RemoveHaze();
 
             foreach (var camera in Object.FindObjectsByType<Camera>())
             {
@@ -125,6 +123,16 @@ namespace PhysicsReversi.Editor
         // A lower bloom threshold and split toning were tried on 2026-11-25: the cream table
         // glowed and the black stones turned purple, so both were dropped.
         public const float PostExposure = .3f, VignetteIntensity = .18f, Saturation = 20f;
+        // Warmer white balance (2026-12-01, the miniature look): a little less blue, as with the haze, so the
+        // picture holds no sign of a thick layer of air.
+        public const float Temperature = 8f;
+
+        public static void RemoveHaze()
+        {
+            RenderSettings.fog = false;
+            RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = Palette.Haze;
+            RenderSettings.fogStartDistance = 80; RenderSettings.fogEndDistance = 230;
+        }
 
         // Rewrites only the post-processing profile, without the rest of Apply Toon Look (which would
         // turn the sun's shadows back on). Open the toon scene first.
@@ -155,6 +163,7 @@ namespace PhysicsReversi.Editor
             // Saturation 14 -> 20 on 2026-12-01 with the miniature look: painted models read as small.
             var adjust = Get<ColorAdjustments>(profile); adjust.saturation.Override(Saturation); adjust.contrast.Override(12f);
             adjust.postExposure.Override(PostExposure);
+            var balance = Get<WhiteBalance>(profile); balance.temperature.Override(Temperature);
             if (profile.TryGet(out SplitToning split)) { profile.Remove<SplitToning>(); Object.DestroyImmediate(split, true); }
             // Off since 2026-12-01: the miniature look (MiniatureLens and MiniatureBlurFeature) blurs the far
             // room too, along with the near side and the floor under the table. Values kept for going back.
