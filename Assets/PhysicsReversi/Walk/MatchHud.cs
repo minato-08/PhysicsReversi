@@ -34,6 +34,40 @@ namespace PhysicsReversi.Walk
         [Tooltip("Hidden on the title: the score bar with the timer.")]
         public GameObject scoreBar;
 
+        [Header("Choosing how to play (UI.md, proposal C of 2026-12-01)")]
+        [Tooltip("The screen after the title, over the same blur.")]
+        public GameObject choose;
+        [Tooltip("One per mode, in the order of WalkMatch.Modes.")]
+        public ChoiceCard[] choiceCards;
+        [Tooltip("The yellow ring round the picked card breathes: swells by this much and back.")]
+        public float ringSwell = .035f;
+        public float ringBreathsPerSecond = .55f;
+        [System.Serializable]
+        public sealed class ChoiceCard
+        {
+            public RectTransform ring;
+            // The edge and the face inside it. An unpicked card is plum and see-through as a whole:
+            // its edge fades with it and its face is clear, or the edge would show solid behind the face.
+            public Image frame, face;
+            [Tooltip("Turn plum on the picked card, milk on the others.")]
+            public TMP_Text[] texts;
+        }
+
+        [Header("CP (computer players)")]
+        [Tooltip("Who the bot plays. Empty: found at start.")]
+        public WalkBot bot;
+        [Tooltip("The text and face of each pin's label: a CP's pin reads CP (CP1, CP2 with two) in ink and milk, and stays up during play.")]
+        public TMP_Text[] pinNames;
+        public Image[] pinFaces;
+        [Tooltip("Each player's controls in their corner, and the plate that stands there instead when a CP plays them.")]
+        public GameObject[] controls;
+        public GameObject[] cpPlates;
+        public TMP_Text[] cpPlateTexts;
+        [Tooltip("Esc / Start: back to the title, small at the bottom during a match.")]
+        public GameObject toTitleHint;
+        [Tooltip("Watching two CPs: Press F H or A to play, blinking at the bottom.")]
+        public CanvasGroup demoHint;
+
         [Header("Score bar")]
         [Tooltip("The black part of the bar. Its right edge is set to black's share of the stones.")]
         public RectTransform barFill;
@@ -103,11 +137,31 @@ namespace PhysicsReversi.Walk
         readonly List<(TMP_Text text, float born, Vector2 from)> deltas = new List<(TMP_Text, float, Vector2)>();
         const float PopSeconds = .38f, DeltaSeconds = .9f;
 
+        // The pins' own look, as built, for a person's pin.
+        string[] pinWords; Color[] pinFills, pinInks;
+
         void Start()
         {
             if (deltaTemplate != null) deltaTemplate.gameObject.SetActive(false);
             if (view == null) view = Camera.main;
+            if (bot == null) bot = FindAnyObjectByType<WalkBot>();
+            if (pinNames != null && pinFaces != null)
+            {
+                int n = Mathf.Min(pinNames.Length, pinFaces.Length);
+                pinWords = new string[n]; pinFills = new Color[n]; pinInks = new Color[n];
+                for (int i = 0; i < n; i++)
+                {
+                    if (pinNames[i] != null) { pinWords[i] = pinNames[i].text; pinInks[i] = pinNames[i].color; }
+                    if (pinFaces[i] != null) pinFills[i] = pinFaces[i].color;
+                }
+            }
         }
+
+        // Whether the bot plays players[index] in this match (not on the title or the choosing screen,
+        // where nothing is chosen yet).
+        bool IsCp(int index, WalkMatch.Phase phase)
+            => bot != null && bot.isActiveAndEnabled && phase != WalkMatch.Phase.Title && phase != WalkMatch.Phase.Choose && bot.Drives(index);
+        string CpName(int index) => bot != null && bot.Mode == PlayMode.BotDemo ? "CP" + (index + 1) : "CP";
 
         void LateUpdate()
         {
@@ -116,6 +170,8 @@ namespace PhysicsReversi.Walk
             bool entered = phase != lastPhase; lastPhase = phase;
 
             UpdateTitle(phase);
+            UpdateChoose(phase);
+            UpdateCp(phase);
             UpdateCounts();
             UpdateTimer(phase);
             UpdateCountdown(phase);
@@ -127,10 +183,12 @@ namespace PhysicsReversi.Walk
 
         void UpdateTitle(WalkMatch.Phase phase)
         {
-            bool titling = phase == WalkMatch.Phase.Title;
-            SetActive(title, titling);
+            bool named = phase == WalkMatch.Phase.Title;
+            // The choosing screen keeps the title's blur.
+            bool titling = named || phase == WalkMatch.Phase.Choose;
+            SetActive(title, named);
             SetActive(scoreBar, !titling);
-            if (titling && titleHint != null)
+            if (named && titleHint != null)
             {
                 float wave = .5f + .5f * Mathf.Cos(Time.unscaledTime * hintBlinksPerSecond * 2 * Mathf.PI);
                 titleHint.alpha = Mathf.Lerp(hintDimmest, 1, wave);
@@ -152,6 +210,58 @@ namespace PhysicsReversi.Walk
                     behindBlur.renderMode = mode;
                     if (blurred) { behindBlur.worldCamera = view; behindBlur.planeDistance = view.nearClipPlane + .5f; }
                 }
+            }
+        }
+
+        // The picked card gets the yellow ring, breathing (it swells and shrinks, never blinks), a yellow
+        // edge, a milk face and a plum name; the others are plum, see-through, with a milk name.
+        void UpdateChoose(WalkMatch.Phase phase)
+        {
+            bool choosing = phase == WalkMatch.Phase.Choose;
+            SetActive(choose, choosing);
+            if (!choosing || choiceCards == null) return;
+            float breath = .5f - .5f * Mathf.Cos(Time.unscaledTime * ringBreathsPerSecond * 2 * Mathf.PI);
+            for (int i = 0; i < choiceCards.Length; i++)
+            {
+                var card = choiceCards[i]; if (card == null) continue;
+                bool picked = i == match.ChoiceIndex;
+                if (card.ring != null)
+                {
+                    SetActive(card.ring.gameObject, picked);
+                    card.ring.localScale = Vector3.one * (1 + ringSwell * breath);
+                }
+                // The picked card's edge is yellow too, so nothing dark runs round the yellow ring.
+                if (card.frame != null) card.frame.color = picked ? Palette.Accent : Palette.Fade(Palette.Outline, .78f);
+                if (card.face != null) card.face.color = picked ? Palette.StoneWhite : Palette.Fade(Palette.Outline, 0);
+                if (card.texts != null) foreach (var text in card.texts) if (text != null) text.color = picked ? Palette.Outline : Palette.StoneWhite;
+            }
+        }
+
+        // A CP's controls make way for a plate naming it, and its pin reads CP; Esc (title) shows small
+        // at the bottom in a match, or, watching two CPs, a blinking Press F H or A to play.
+        void UpdateCp(WalkMatch.Phase phase)
+        {
+            bool inMatch = phase != WalkMatch.Phase.Title && phase != WalkMatch.Phase.Choose;
+            bool demo = inMatch && match.IsDemo;
+            for (int i = 0; controls != null && i < controls.Length; i++)
+            {
+                bool cp = IsCp(i, phase);
+                SetActive(controls[i], !cp);
+                if (cpPlates != null && i < cpPlates.Length) SetActive(cpPlates[i], cp);
+                if (cp && cpPlateTexts != null && i < cpPlateTexts.Length) SetText(cpPlateTexts[i], (i == 0 ? "BLACK: " : "WHITE: ") + CpName(i));
+            }
+            for (int i = 0; pinWords != null && i < pinWords.Length; i++)
+            {
+                bool cp = IsCp(i, phase);
+                if (pinNames[i] != null) { SetText(pinNames[i], cp ? CpName(i) : pinWords[i]); pinNames[i].color = cp ? Palette.StoneWhite : pinInks[i]; }
+                if (pinFaces[i] != null) pinFaces[i].color = cp ? Palette.StoneBlack : pinFills[i];
+            }
+            SetActive(toTitleHint, !demo && (phase == WalkMatch.Phase.Countdown || phase == WalkMatch.Phase.Playing));
+            if (demoHint != null)
+            {
+                SetActive(demoHint.gameObject, demo);
+                float wave = .5f + .5f * Mathf.Cos(Time.unscaledTime * hintBlinksPerSecond * 2 * Mathf.PI);
+                demoHint.alpha = Mathf.Lerp(hintDimmest, 1, wave);
             }
         }
 
@@ -216,8 +326,18 @@ namespace PhysicsReversi.Walk
             SetActive(countdown, counting || go || titling);
             SetActive(countdownIntro, counting || titling);
             if (countdownNumber != null) SetActive(countdownNumber.gameObject, !titling);
-            SetActive(pinGroup, counting || titling);
-            if (titling) { PlacePins(); lastCountdown = null; return; }
+            // A CP's pin stays up through the match, so it is always clear which figure no one is holding.
+            bool cpPins = false;
+            for (int i = 0; pins != null && i < pins.Length; i++)
+            {
+                bool show = counting || titling || IsCp(i, phase);
+                if (pins[i] != null) SetActive(pins[i].gameObject, show);
+                cpPins |= IsCp(i, phase);
+            }
+            bool playingOn = phase == WalkMatch.Phase.Playing || phase == WalkMatch.Phase.Settling;
+            SetActive(pinGroup, counting || titling || (playingOn && cpPins));
+            if (titling || (playingOn && cpPins)) PlacePins();
+            if (titling) { lastCountdown = null; return; }
             if (!counting && !go) { lastCountdown = null; return; }
             string value = counting ? Mathf.CeilToInt(match.countdownSeconds - match.PhaseTime).ToString() : "GO!";
             if (value != lastCountdown && countdownNumber != null)
@@ -289,7 +409,7 @@ namespace PhysicsReversi.Walk
                 Fade(resultBlack, black < white ? .55f : 1); Fade(resultWhite, white < black ? .55f : 1);
                 if (resultTitle != null) Pop(resultTitle.rectTransform);
             }
-            SetActive(restartHint, match.PhaseTime >= match.restartLockSeconds);
+            SetActive(restartHint, !match.IsDemo && match.PhaseTime >= match.restartLockSeconds);
         }
 
         // A bump from rest size: up by amount in the first third, a small dip under rest, then settled.
@@ -318,7 +438,7 @@ namespace PhysicsReversi.Walk
                 if (black < white) Fade(stackCountBlack, .55f);
                 if (white < black) Fade(stackCountWhite, .55f);
             }
-            SetActive(restartHint, stacker.Done && match.PhaseTime >= match.restartLockSeconds);
+            SetActive(restartHint, !match.IsDemo && stacker.Done && match.PhaseTime >= match.restartLockSeconds);
         }
 
         readonly int[] stackedShown = { 0, -1, -1 };

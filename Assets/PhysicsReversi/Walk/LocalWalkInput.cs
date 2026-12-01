@@ -22,6 +22,8 @@ namespace PhysicsReversi.Walk
             new[] { Key.I, Key.K, Key.J, Key.L, Key.H },
         };
         WalkBoardRecognition board;
+        // Players the bot plays are not read from the keys or pads (WalkBot, SPEC.md "Bot").
+        WalkBot bot; bool botLooked;
         CarryStone[] targets;
         // The stone the player's action would grab right now, or null; read by AimHud.
         public CarryStone Target(int index) => targets != null && index >= 0 && index < targets.Length ? targets[index] : null;
@@ -30,11 +32,12 @@ namespace PhysicsReversi.Walk
         {
             if (players == null || view == null || authority == null) return;
             if (targets == null || targets.Length != players.Length) targets = new CarryStone[players.Length];
+            if (!botLooked) { bot = GetComponent<WalkBot>(); botLooked = true; }
             Quaternion heading = Quaternion.Euler(0, view.transform.eulerAngles.y, 0);
             for (int i = 0; i < players.Length; i++)
             {
                 var player = players[i];
-                if (player == null || !player.isActiveAndEnabled) { targets[i] = null; continue; }
+                if (player == null || !player.isActiveAndEnabled || (bot != null && bot.enabled && bot.Drives(i))) { targets[i] = null; continue; }
                 Read(i, out Vector2 move, out bool pressed, out bool released);
                 player.SetMovement(heading * new Vector3(move.x, 0, move.y));
                 targets[i] = player.HeldStone == null ? NearestGrabbable(player) : null;
