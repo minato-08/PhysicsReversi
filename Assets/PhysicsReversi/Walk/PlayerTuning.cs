@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PhysicsReversi.Walk
 {
     // The tuning both players share, kept in one place (2026-11-27) so the two cannot drift apart
-    // by mistake: how they walk and push, how a stone is picked up and swings in the hand, and how
+    // by mistake: how they walk, how a stone is picked up and swings in the hand, and how
     // the toy figures move. Players read it every frame, so a change made in Play shows at once
     // (and, like any scene value, is lost when Play stops). It lives in the scene, like the rest of
     // the tuning, so each scene keeps its own values. The meaning of every value is in TUNING.md.
@@ -15,8 +15,8 @@ namespace PhysicsReversi.Walk
         [Min(0)] public float moveSpeed = 6;
         [Tooltip("How fast a player turns to face where they walk (degrees per second). A held stone swings round at twice this.")]
         [Min(0)] public float turnSpeed = 540;
-        [Tooltip("How hard walking into a stone shoves it. Kept where an unheld stone moves and a confirmed one does not.")]
-        [Min(0)] public float pushStrength = 35;
+        [Tooltip("The highest step a player walks up (the Character Controller's Step Offset). Above a lying stone's thickness, so players walk over stones instead of pushing them (2026-12-01). At most the player's height.")]
+        [Min(0)] public float stepHeight = .6f;
         [Tooltip("The players cannot walk past the edges of this collider's bounds (the table top). Stones can still fall off. Empty: no limit.")]
         public Collider walkableArea;
 

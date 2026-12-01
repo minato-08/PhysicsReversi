@@ -95,6 +95,8 @@ namespace PhysicsReversi.Walk
         IEnumerator FlipBody(Vector3 up, Vector3 axis, float height, float duration)
         {
             IsFlipping = true; Body.WakeUp();
+            // A player may be standing on it (players walk over stones): it turns through them.
+            IgnorePlayers(true);
             Quaternion start = Body.rotation;
             float startHeight = Vector3.Dot(Body.position, up);
             float elapsed = 0;
@@ -116,9 +118,38 @@ namespace PhysicsReversi.Walk
                 Body.linearVelocity += up * (vertical - Vector3.Dot(Body.linearVelocity, up));
             }
             Body.angularVelocity = Vector3.zero;
-            IsFlipping = false;
+            IsFlipping = false; IgnorePlayers(false);
             FlipEnded?.Invoke(this);
         }
+        List<CharacterController> ignoredPlayers;
+        void IgnorePlayers(bool ignore)
+        {
+            if (ignore)
+            {
+                ignoredPlayers ??= new List<CharacterController>();
+                foreach (var player in WalkPlayer.All) if (player != null && player.Controller != null) ignoredPlayers.Add(player.Controller);
+            }
+            if (ignoredPlayers == null) return;
+            foreach (var controller in ignoredPlayers)
+                if (controller != null) foreach (var shape in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(controller, shape, ignore);
+            if (!ignore) ignoredPlayers.Clear();
+        }
+        // Stones never tip over (2026-12-01): only the capture flip turns one over. A stone may
+        // lean, on another stone or as it lands, but no knock tips it past this many degrees.
+        const float MaxTilt = 20;
+        void FixedUpdate()
+        {
+            if (Body == null || Body.isKinematic || Holder != null || IsFlipping) return;
+            Vector3 up = transform.up; if (up.y < 0) up = -up;
+            float tilt = Vector3.Angle(up, Vector3.up);
+            if (tilt <= MaxTilt) return;
+            // Turning about this axis brings the face nearer level; the spin about it is replaced.
+            Vector3 back = Vector3.Cross(up, Vector3.up).normalized;
+            Vector3 spin = Body.angularVelocity;
+            Body.angularVelocity = spin - back * Vector3.Dot(spin, back) + back * ((tilt - MaxTilt) * Mathf.Deg2Rad * 10);
+        }
+        // Half the stone's thickness: Unity's cylinder is 2 units tall, so it is the y scale.
+        public float HalfThickness => transform.lossyScale.y;
         // Sliding into the middle of its cell after being confirmed (WalkBoardRecognition.snapToCenter).
         public bool IsSnapping { get; private set; }
         // Like the flip, a slide that is not the player's doing: what it bumps cannot capture.
@@ -168,7 +199,7 @@ namespace PhysicsReversi.Walk
         // Called by CarryAuthority only.
         public void ReturnToReserve(Vector3 position, Quaternion rotation)
         {
-            StopAllCoroutines(); IsFlipping = false; IsSnapping = false; Motion = null; boardContacts.Clear(); confirmation.Reset(); hand.Clear();
+            StopAllCoroutines(); IsFlipping = false; IsSnapping = false; IgnorePlayers(false); Motion = null; boardContacts.Clear(); confirmation.Reset(); hand.Clear();
             Holder = null; status = StoneStatus.Reserve; ownerId = reserveOwnerId;
             transform.SetPositionAndRotation(position, rotation);
             Body.position = position; Body.rotation = rotation;
@@ -199,7 +230,8 @@ namespace PhysicsReversi.Walk
             if (supported) boardContacts.Add(collision.collider);
             else boardContacts.Remove(collision.collider);
         }
-        void OnDisable() { StopAllCoroutines(); IsFlipping = false; Motion = null; boardContacts.Clear(); confirmation.Reset(); }
+        // A deactivated collider forgets what it ignored, so the list only needs emptying.
+        void OnDisable() { StopAllCoroutines(); IsFlipping = false; ignoredPlayers?.Clear(); Motion = null; boardContacts.Clear(); confirmation.Reset(); }
         // The pickup rule without side effects; the aim highlight asks the same question.
         public bool CanClaim(WalkPlayer player, bool allowPlaced = false, bool allowOpponent = false, bool lockConfirmed = false)
         {

@@ -63,15 +63,11 @@ namespace PhysicsReversi.Editor
                 PrefabUtility.RecordPrefabInstancePropertyModifications(stone.transform);
             }
 
-            // A player this narrow, climbing steps this low, pushes a lying stone instead of
-            // walking up onto it (measured on the flat floor; see README). The push is raised to
-            // where it moves a stone that is not held, and no more: the weakest way to shove.
+            // A narrow player. The step it climbs comes from Player Tuning (Step Height), which is
+            // above a stone's thickness: players walk over stones and never push them (2026-12-01).
             foreach (var player in root.GetComponentsInChildren<WalkPlayer>(true))
-            {
-                var controller = player.GetComponent<CharacterController>();
-                controller.radius = .25f; controller.stepOffset = .1f;
-            }
-            PlayerTuningSetup.Ensure(scene).pushStrength = 110;
+                player.GetComponent<CharacterController>().radius = .25f;
+            PlayerTuningSetup.Ensure(scene);
 
             // The one-button ready stance and throw are tried here only; the bowl-cell scene keeps the plain drop.
             foreach (var authority in root.GetComponentsInChildren<CarryAuthority>(true)) authority.allowThrow = true;

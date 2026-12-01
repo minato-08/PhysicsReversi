@@ -62,6 +62,8 @@ namespace PhysicsReversi.Walk
         void Update()
         {
             var t = Tuning;
+            // High enough to step up onto a lying stone and walk over it.
+            if (!Mathf.Approximately(controller.stepOffset, t.stepHeight)) controller.stepOffset = t.stepHeight;
             if (controller.isGrounded && verticalSpeed < 0) verticalSpeed = -2;
             verticalSpeed += Physics.gravity.y * Time.deltaTime;
             Vector3 step = (movement * t.moveSpeed + Vector3.up * verticalSpeed) * Time.deltaTime;
@@ -110,7 +112,7 @@ namespace PhysicsReversi.Walk
             // that side, keeping its distance, so it never cuts across the holder's body to get
             // there. It swings faster than the holder turns, or it could never make up a lag.
             Vector3 hand = carryPoint.position - transform.position;
-            float height = lowered ? readyHeight : hand.y; hand.y = 0;
+            float height = lowered ? LoweredHeight() : hand.y; hand.y = 0;
             float reach = hand.magnitude;
             Vector3 front = reach > .001f ? hand / reach : transform.forward;
             Vector3 bearing = body.position - transform.position; bearing.y = 0;
@@ -221,15 +223,26 @@ namespace PhysicsReversi.Walk
             foreach (var shape in heldColliders) if (shape != null) Physics.IgnoreCollision(controller, shape, false);
             stone.Release(); HeldStone = null; heldColliders = null; readySince = -1;
         }
+        // Players walk over stones and never push them (2026-12-01): only a lowered stone or a
+        // throw moves one. Standing on the floor, though, is remembered, so a stone lowered from on
+        // top of other stones still skims the floor.
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            var stone = hit.collider.GetComponentInParent<CarryStone>();
-            if (stone == null || stone == HeldStone || stone.status == StoneStatus.Removed || hit.moveDirection.y < -.3f) return;
-            var direction = new Vector3(hit.moveDirection.x, 0, hit.moveDirection.z);
-            if (movement.sqrMagnitude > .001f && direction.sqrMagnitude > .001f && !stone.IsFlipping)
-                stone.RegisterPlayerMotion();
-            stone.Body.AddForceAtPosition(direction * Tuning.pushStrength * Time.deltaTime, hit.point, ForceMode.Impulse);
+            if (hit.normal.y < .7f || hit.collider.GetComponentInParent<CarryStone>() != null) return;
+            var area = Tuning.walkableArea;
+            if (area != null && hit.collider != area && hit.collider.GetComponent<BoardSurface>() == null) return;
+            feetY = transform.position.y; floorY = hit.point.y;
         }
-        void OnDisable() { Detach(); movement = Vector3.zero; }
+        float feetY, floorY;
+        // The height, above the holder, of a lowered stone's center: Ready Height above the holder's
+        // feet as they are on the floor, and never so low that the stone is pressed into the floor.
+        float LoweredHeight()
+            => Mathf.Max(feetY + readyHeight, floorY + HeldStone.HalfThickness + .02f) - transform.position.y;
+        // Every player in play, for stones that must not hit them (CarryStone's capture flip).
+        public static readonly System.Collections.Generic.List<WalkPlayer> All = new System.Collections.Generic.List<WalkPlayer>();
+        public CharacterController Controller => controller;
+        void Start() { feetY = floorY = transform.position.y; }
+        void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+        void OnDisable() { Detach(); movement = Vector3.zero; All.Remove(this); }
     }
 }
