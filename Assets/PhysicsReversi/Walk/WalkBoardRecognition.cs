@@ -167,7 +167,7 @@ namespace PhysicsReversi.Walk
         bool[] wasConfirmed;
 
         // The middle of a cell in the world, at the height of the given point.
-        Vector3 CellCenter(int cell, Vector3 at)
+        public Vector3 CellCenter(int cell, Vector3 at)
         {
             var local = new Vector3((cell % 8 - 3.5f) * cellWidth, 0, (cell / 8 - 3.5f) * cellWidth);
             var world = boardOrigin.TransformPoint(local); world.y = at.y;

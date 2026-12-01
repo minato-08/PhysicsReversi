@@ -256,6 +256,17 @@ namespace PhysicsReversi
                 "hold falls off smoothly with distance from the center"); checks++;
             Check(StoneHold.MassFactor(0, 4) == 1 && StoneHold.MassFactor(1, 4) == 4 && StoneHold.MassFactor(.5, 4) == 2.5,
                 "hold makes a stone heavier, up to the multiplier"); checks++;
+            // Bot: the standard opening, black on 27 (3,3) and 36 (4,4), white on 28 (4,3) and 35 (3,4).
+            var opening = new int[64]; opening[27] = opening[36] = 1; opening[28] = opening[35] = 2;
+            Check(BotChoice.Flips(opening, 29, 1) == 1 && BotChoice.Flips(opening, 43, 1) == 1, "the bot counts the stone a move would capture"); checks++;
+            Check(BotChoice.Flips(opening, 21, 1) == 0 && BotChoice.Flips(opening, 29, 2) == 0, "no capture without a closing stone of its own"); checks++;
+            Check(BotChoice.Score(opening, 27, 1, false) == BotChoice.Impossible, "the bot never aims at a taken cell"); checks++;
+            Check(BotChoice.Score(opening, 0, 1, true) == BotChoice.Impossible && BotChoice.Score(opening, 0, 1, false) == 2,
+                "with the rival-neighbor rule the bot only aims beside a rival; a corner rates higher"); checks++;
+            Check(BotChoice.Score(opening, 29, 1, true) > BotChoice.Score(opening, 21, 1, true) && BotChoice.Score(opening, 21, 1, true) == 0,
+                "a cell that captures rates above one that does not"); checks++;
+            var line = new int[64]; line[0] = 1; line[1] = line[2] = 2; line[4] = 2; line[5] = 1;
+            Check(BotChoice.Flips(line, 3, 1) == 3, "captures in several directions add up"); checks++;
             return checks;
         }
     }
