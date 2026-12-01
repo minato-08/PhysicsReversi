@@ -267,6 +267,9 @@ namespace PhysicsReversi
                 "a cell that captures rates above one that does not"); checks++;
             var line = new int[64]; line[0] = 1; line[1] = line[2] = 2; line[4] = 2; line[5] = 1;
             Check(BotChoice.Flips(line, 3, 1) == 3, "captures in several directions add up"); checks++;
+            Check(BotChoice.KnockRating(63) > BotChoice.KnockRating(7 * 8 + 3) && BotChoice.KnockRating(7 * 8 + 3) > BotChoice.KnockRating(27),
+                "the bot knocks corner stones before edge stones, and edge stones before inner ones"); checks++;
+            Check(BotChoice.KnockRating(-1) == BotChoice.Impossible, "a stone in no cell is not a knock target"); checks++;
             return checks;
         }
     }

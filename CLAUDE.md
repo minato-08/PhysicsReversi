@@ -66,7 +66,7 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
 - `HandPlacement`は、盤上の石が手で置かれた（置いた・投げた）ままかを持つ。押されても同じマスに留まれば保ち、別のマスへ移ると失う。押された時点でまだ認識されていなければ、その後で最初に認識されたマスを元のマスとみなす。`StoneConfirmation.Tick`の`mayConfirm`がfalseの間は、未確定の石の数えが進まない。
 - `StoneHold`は、確定した石の固定の強さを計算する。マスの中心からの距離（マス単位）から0〜1の強さを出し、重さの倍率に直す。
 - `StoneThrow`は、石を持っているときの1ボタンの解釈を決める。押した長さから、置くだけ（-1）か、投げの溜め（0〜1）かを決め、溜めから投げる速さを出す。
-- `BotChoice`は、Botが置くマスの評価。空いていて確定できる（`RivalNeighbor`）マスに、挟める数と角・辺の加点を付ける。距離と乱数は呼ぶ側（`WalkBot`）が足す。
+- `BotChoice`は、Botが置くマスの評価と、投げて崩す石の評価（`KnockRating`、角2・辺1）。空いていて確定できる（`RivalNeighbor`）マスに、挟める数と角・辺の加点を付ける。距離と乱数は呼ぶ側（`WalkBot`）が足す。
 - `PlacementCaptures`は、配置キュー方式の旧捕獲判定で、全配置を同一スナップショットで評価する。現在は`RulesChecks`からしか呼ばれない。
 
 #### Walk実行層
@@ -81,7 +81,7 @@ asmdefはなく、コードはすべて`Assembly-CSharp`か`Assembly-CSharp-Edit
   - 掴んだ石は、持ち主の色が上になるよう回す（`turnHeldStoneToHolderColor`）。`WalkPlayer.Attach`が保持の目標姿勢をその向きに決め、既存の追従モーターが物理的に回す。
   - `allowThrow`がオンのとき、石を持っている間のボタンは、押したときに`TryReady`を、離したときに`TryRelease`を呼ぶ。オンなのは平面版のシーンだけ。短く押せば置く。押し続ければ`WalkPlayer`が石を盤すれすれへ下ろして構え、離すと`Charge`に応じた速さで正面へ投げる。オフのときは、従来どおり`TryReady`がその場で置く。
 - `LocalWalkInput`は、1台・1画面で2人を同時に操作する入力。`players[0]`が黒（1台目のゲームパッド、WASD+F）、`players[1]`が白（2台目、IJKL+H）。操作は移動方向と、掴む・離すの1ボタンだけ。移動は固定カメラ`view`を基準にする。照準はなく、正面のいちばん近い掴める石（`Target(index)`）を`CarryAuthority`に渡す。ボタンは、押した時点と離した時点の両方を伝えるだけで、置くか投げるかは`CarryAuthority`が決める。
-- `WalkBot`（2026-12-01、試し中、トゥーン版）は、人と同じ呼び出し（`SetMovement`と`CarryAuthority`の3つ）だけでプレイヤーを動かすBot。`LocalWalkInput`と同じオブジェクトに付き（メニュー`Add Bot (Trial)`、`BotSetup.cs`）、`LocalWalkInput`が有効な間（対局中）だけ動く。`LocalWalkInput`は、Botが動かす番号（`WalkBot.Drives`）のプレイヤーを読まない。遊び方（`PlayMode`：2人、人対Bot、Bot同士）は`MatchMode.Chosen`（static、シーンの読み込み直しを越えて残る）で、未選択なら`WalkBot.mode`。タイトルで選ぶ画面は未実装（`UI.md`）。動き方は「考える → 石へ歩いて掴む → 間を置いてマスを選ぶ → マスの中心が手の下に来るまで歩く → 揺れが収まってから短押しで置く」の状態機械。
+- `WalkBot`（2026-12-01、試し中、トゥーン版）は、人と同じ呼び出し（`SetMovement`と`CarryAuthority`の3つ）だけでプレイヤーを動かすBot。`LocalWalkInput`と同じオブジェクトに付き（メニュー`Add Bot (Trial)`、`BotSetup.cs`）、`LocalWalkInput`が有効な間（対局中）だけ動く。`LocalWalkInput`は、Botが動かす番号（`WalkBot.Drives`）のプレイヤーを読まない。遊び方（`PlayMode`：2人、人対Bot、Bot同士）は`MatchMode.Chosen`（static、シーンの読み込み直しを越えて残る）で、未選択なら`WalkBot.mode`。タイトルで選ぶ画面は未実装（`UI.md`）。動き方は「考える → 石へ歩いて掴む → 間を置いてマスを選ぶ → マスの中心が手の下に来るまで歩く → 揺れが収まってから短押しで置く」の状態機械。石を持ったとき、`throwChance`の確率で、置く代わりに相手の確定した石（角、辺を優先。`BotChoice.KnockRating`）へ投げる（助走 → 止まって向きを確かめる → 溜めて離す）。トゥーン版で確定した石を動かせるのは投げだけ。
 - `AimHud`は表示専用で、プレイヤーごとに、掴む対象の石の輪郭を強調する。`WalkAssets/SilhouetteHighlight.shader`をマスク、線、塗りの3マテリアルで使い、輪郭の内側に線を描く。
 - カメラはスクリプトなしの固定で、盤の横から見下ろす。黒が左、白が右。
 - `WalkPlayer`は、持った石を動的なRigidbodyのまま、`carryPoint`までの水平距離（腕の長さ）を保って体の周りを回り込ませる。持ち石は`WalkPlayer.carryPoint`（正面）に浮く。目標は「石のいまの方位を、手の方位へ向けて少し回した位置」で、そこへ1ステップで届く速度を与える。以前の「距離 × 8」の追従は、遅れが残り、石が体を横切った。掴んだ直後（`arriving`）は、0.16〜0.26秒で、体の周りを回る弧を描いて手へ持ち上げる。動き出しは遅く、手に入る直前がいちばん速い（重さを見せるため。2026-11-25）。手に入ると`StoneCaught`を出す。手にある石は、手の加速度で揺れるばね（`sway`）の分だけ遅れて傾き、歩くと人形の手と一緒に上下する（`HoldBob`）。構えた石は`CarryStone.SetCarriedWeight`で軽くし、`readyForce`の上限つきで加速させる。軽いので動き出しが速く、当たりが柔らかい。押す強さは力の上限だけで決まる。石が阻まれて付いてこられないときは、`StayWithStone`がプレイヤーの移動を腕の長さ±0.4に抑える。

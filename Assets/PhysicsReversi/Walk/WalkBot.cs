@@ -39,14 +39,25 @@ namespace PhysicsReversi.Walk
         [Min(0)] public float cellClearance = 1.8f;
         [Tooltip("Walking this long without getting anywhere, the bot steps aside.")]
         [Min(.1f)] public float stuckSeconds = .6f;
-        [Tooltip("Not reaching the stone or the cell in this long, the bot gives it up and chooses again.")]
+        [Tooltip("Not reaching the stone in this long, the bot chooses another; not reaching the cell, it puts the stone down where it stands.")]
         [Min(1)] public float giveUpSeconds = 12;
+        [Header("Knocking stones out: a throw instead of putting the stone down")]
+        [Tooltip("With a stone in hand and a rival's confirmed stone it can aim at, the chance that it throws instead of putting the stone down. Needs Allow Throw on the Carry Authority.")]
+        [Range(0, 1)] public float throwChance = .3f;
+        [Tooltip("How much of a full charge it lets go at: a random fraction between x and y. Weak throws can fall short.")]
+        public Vector2 throwCharge = new Vector2(.8f, 1);
+        [Tooltip("Distance from where the stone leaves the hand to the middle of the stone aimed at.")]
+        [Min(1)] public float throwDistance = 4.9f;
+        [Tooltip("A stone whose middle is this close to the throw's path is in the way, and that line is not used.")]
+        [Min(0)] public float laneClearance = 2.7f;
+        [Tooltip("Lined up, it throws only if it faces the stone this closely (degrees); otherwise it lines up again.")]
+        [Range(.5f, 20)] public float aimDegrees = 4;
 
         public PlayMode Mode => MatchMode.Chosen ?? mode;
         // Whether the bot plays players[index] of LocalWalkInput. The person plays black (index 0) against it.
         public bool Drives(int index) => Mode == PlayMode.BotDemo || (Mode == PlayMode.VersusBot && index == 1);
 
-        enum Step { Think, Fetch, Lift, Carry, Settle, Place }
+        enum Step { Think, Fetch, Lift, Carry, Settle, Place, Line, Charge }
         sealed class Brain
         {
             public Step step;
@@ -54,6 +65,12 @@ namespace PhysicsReversi.Walk
             public CarryStone stone;
             public int cell = -1;
             public bool backing;
+            // A throw: the rival's stone aimed at, the direction it is thrown in, how much charge, and
+            // whether the bot has reached the run-up point behind where it throws from.
+            public CarryStone knock;
+            public Vector3 throwDirection;
+            public float charge;
+            public bool lined;
             // Seconds spent on the current stone or cell, and waiting for the held stone to stop swaying.
             public float elapsed, swayWait;
             public Vector3 lastPosition;
@@ -122,6 +139,9 @@ namespace PhysicsReversi.Walk
                     Stop(player);
                     if (player.HeldStone == null) { Rethink(b, player); break; }
                     if (player.Arriving || (b.wait -= dt) > 0) break;
+                    // Now and then it throws the stone at a rival's confirmed stone instead (SPEC.md, "Bot").
+                    if (authority.allowThrow && Random.value < throwChance && PickKnock(player, b))
+                    { b.step = Step.Line; b.lined = false; b.elapsed = b.stuck = 0; b.lastPosition = player.transform.position; break; }
                     b.cell = PickCell(player);
                     if (b.cell >= 0) { b.step = Step.Carry; b.backing = false; b.elapsed = b.stuck = 0; b.lastPosition = player.transform.position; }
                     else b.wait = Pause(aimSeconds);
@@ -130,8 +150,11 @@ namespace PhysicsReversi.Walk
                 case Step.Carry:
                 {
                     if (player.HeldStone == null) { Rethink(b, player); break; }
-                    // Someone else got there first, or it cannot get there: stop and think again.
-                    if (!CellFree(b.cell, player) || (b.elapsed += dt) > giveUpSeconds) { Aim(b); break; }
+                    // Someone else got there first: stop and think again.
+                    if (!CellFree(b.cell, player)) { Aim(b); break; }
+                    // It cannot get there (the path is blocked, or the held stone is caught on
+                    // something): it puts the stone down where it stands, as a person would.
+                    if ((b.elapsed += dt) > giveUpSeconds) { Stop(player); b.stone = player.HeldStone; if (authority.TryReady(player)) b.step = Step.Place; if (player.HeldStone == null) Placed(b); break; }
                     Vector3 target = board.CellCenter(b.cell, player.transform.position);
                     Vector3 to = Flat(target - player.transform.position);
                     float reach = Flat(player.carryPoint.position - player.transform.position).magnitude;
@@ -177,7 +200,115 @@ namespace PhysicsReversi.Walk
                     if (player.HeldStone != null) authority.TryRelease(player);
                     Placed(b);
                     break;
+
+                case Step.Line:
+                {
+                    // Gets behind the stone aimed at: first to a run-up point on the line of the
+                    // throw, then a short walk along it.
+                    if (player.HeldStone == null) { Rethink(b, player); break; }
+                    if (!Knockable(b.knock, player) || (b.elapsed += dt) > giveUpSeconds) { Aim(b); break; }
+                    Vector3 here = player.transform.position, aim = b.knock.transform.position;
+                    float reach = Flat(player.carryPoint.position - here).magnitude;
+                    Vector3 stand = ThrowStand(aim, b.throwDirection, reach);
+                    if (!LaneClear(b.knock, stand + b.throwDirection * reach, aim)) { Aim(b); break; }
+                    if (!b.lined)
+                    {
+                        Vector3 runUp = Flat(stand - b.throwDirection * RunUp - here);
+                        if (runUp.magnitude > .4f) Walk(b, player, runUp);
+                        else b.lined = true;
+                        break;
+                    }
+                    // The last stretch walks straight at the stone, so the bot ends facing it, and
+                    // stops where the throw is to leave the hand.
+                    Vector3 toAim = Flat(aim - here);
+                    if (Flat(stand - here).magnitude > RunUp + 1.5f) { b.lined = false; break; }
+                    if (toAim.magnitude > throwDistance + reach) { Walk(b, player, toAim); break; }
+                    Stop(player);
+                    // Facing askew after a shove or a detour: line up again.
+                    if (Vector3.Angle(player.transform.forward, Flat(aim - here)) > aimDegrees) { b.lined = false; break; }
+                    b.charge = Pause(throwCharge);
+                    if (authority.TryReady(player) && player.IsReady) b.step = Step.Charge;
+                    else Aim(b);
+                    break;
+                }
+
+                case Step.Charge:
+                    // Holds the button until the charge it chose, then lets go: a throw.
+                    Stop(player);
+                    if (player.HeldStone == null) { Rethink(b, player); break; }
+                    if (authority.Charge(player) < Mathf.Min(b.charge, 1) && player.IsReady) break;
+                    b.stone = player.HeldStone;
+                    authority.TryRelease(player);
+                    Placed(b);
+                    break;
             }
+        }
+
+        // A rival's stone confirmed in its cell: what a throw knocks out.
+        static bool Knockable(CarryStone stone, WalkPlayer player)
+            => stone != null && stone.isActiveAndEnabled && stone.status == StoneStatus.OnBoard && stone.Confirmed
+               && !stone.IsFlipping && stone.ownerId == 3 - player.playerId;
+
+        // The run-up: long enough for the bot to turn round and walk straight before it stops to throw.
+        const float RunUp = 3;
+        // Where the bot stands to throw along direction at a stone lying at aim.
+        Vector3 ThrowStand(Vector3 aim, Vector3 direction, float reach) => aim - direction * (throwDistance + reach);
+
+        // A rival's confirmed stone it can throw at, corners first, then edges, then the nearest
+        // (BotChoice.KnockRating). Of the eight compass lines and the straight one from the bot, it takes
+        // the closest whose path to the stone is clear and whose standing point is on the table.
+        bool PickKnock(WalkPlayer player, Brain b)
+        {
+            Vector3 here = player.transform.position;
+            float reach = Flat(player.carryPoint.position - here).magnitude;
+            double bestScore = double.NegativeInfinity;
+            b.knock = null;
+            foreach (var stone in board.stones)
+            {
+                if (!Knockable(stone, player)) continue;
+                double rating = BotChoice.KnockRating(stone.ConfirmedCell);
+                if (double.IsNegativeInfinity(rating)) continue;
+                Vector3 aim = stone.transform.position;
+                float bestWalk = float.PositiveInfinity; Vector3 bestDirection = Vector3.zero;
+                for (int k = 0; k <= 8; k++)
+                {
+                    Vector3 direction = k < 8 ? Quaternion.Euler(0, k * 45, 0) * Vector3.forward : Flat(aim - here).normalized;
+                    if (direction.sqrMagnitude < .5f) continue;
+                    Vector3 stand = ThrowStand(aim, direction, reach);
+                    if (!OnTable(player, stand) || !OnTable(player, stand - direction * RunUp) || !LaneClear(stone, stand + direction * reach, aim)) continue;
+                    float walk = Flat(stand - here).magnitude;
+                    if (walk < bestWalk) { bestWalk = walk; bestDirection = direction; }
+                }
+                if (float.IsPositiveInfinity(bestWalk)) continue;
+                double score = rating - distanceCost * bestWalk + Random.value * .5f;
+                if (score > bestScore) { bestScore = score; b.knock = stone; b.throwDirection = bestDirection; }
+            }
+            return b.knock != null;
+        }
+
+        // No stone but the one aimed at lies near the throw's path from where the stone leaves the hand.
+        bool LaneClear(CarryStone aimed, Vector3 from, Vector3 to)
+        {
+            Vector3 path = Flat(to - from);
+            float length = path.magnitude;
+            if (length < .01f) return false;
+            Vector3 along = path / length;
+            foreach (var stone in board.stones)
+            {
+                if (stone == null || stone == aimed || stone.status == StoneStatus.Held || stone.status == StoneStatus.Removed) continue;
+                Vector3 offset = Flat(stone.transform.position - from);
+                float t = Mathf.Clamp(Vector3.Dot(offset, along), 0, length);
+                if ((offset - along * t).magnitude < laneClearance) return false;
+            }
+            return true;
+        }
+
+        static bool OnTable(WalkPlayer player, Vector3 point)
+        {
+            var area = player.Tuning.walkableArea;
+            if (area == null) return true;
+            Bounds bounds = area.bounds; const float margin = 1;
+            return point.x > bounds.min.x + margin && point.x < bounds.max.x - margin && point.z > bounds.min.z + margin && point.z < bounds.max.z - margin;
         }
 
         void Aim(Brain b) { b.step = Step.Lift; b.wait = Pause(aimSeconds); }
@@ -237,14 +368,21 @@ namespace PhysicsReversi.Walk
         }
 
         // The free cell it rates best (BotChoice), less a little for distance, plus a little chance.
+        // When no free cell lies beside a rival's stone (the rival has none left on the board), any free
+        // cell will do: the stone cannot be confirmed there, but it is counted at the end all the same.
         int PickCell(WalkPlayer player)
+        {
+            int cell = PickCell(player, board.requireRivalNeighbor);
+            return cell < 0 && board.requireRivalNeighbor ? PickCell(player, false) : cell;
+        }
+        int PickCell(WalkPlayer player, bool needRival)
         {
             var owners = board.Snapshot.Owners;
             int best = -1; double bestScore = double.NegativeInfinity;
             Vector3 here = player.transform.position;
             for (int cell = 0; cell < 64; cell++)
             {
-                double score = BotChoice.Score(owners, cell, player.playerId, board.requireRivalNeighbor);
+                double score = BotChoice.Score(owners, cell, player.playerId, needRival);
                 if (double.IsNegativeInfinity(score) || !CellFree(cell, player)) continue;
                 score += -distanceCost * Flat(board.CellCenter(cell, here) - here).magnitude + Random.value * chance;
                 if (score > bestScore) { best = cell; bestScore = score; }

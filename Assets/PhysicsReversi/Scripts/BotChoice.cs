@@ -33,5 +33,14 @@ namespace PhysicsReversi
             bool edgeX = x == 0 || x == 7, edgeZ = z == 0 || z == 7;
             return Flips(owners, cell, owner) + (edgeX && edgeZ ? 2 : edgeX || edgeZ ? .3 : 0);
         }
+        // How much the bot wants to knock a rival's confirmed stone out of cell with a throw (decided
+        // 2026-12-01: corners first, then edges): 2 in a corner, 1 on an edge, 0 elsewhere.
+        public static double KnockRating(int cell)
+        {
+            if (cell < 0 || cell >= 64) return Impossible;
+            int x = cell % 8, z = cell / 8;
+            bool edgeX = x == 0 || x == 7, edgeZ = z == 0 || z == 7;
+            return edgeX && edgeZ ? 2 : edgeX || edgeZ ? 1 : 0;
+        }
     }
 }
