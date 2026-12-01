@@ -281,8 +281,9 @@ namespace PhysicsReversi.Editor
             {
                 var card = Node(group, "Card " + modes[i], new Vector2(.5f, .5f), new Vector2((i - 1) * (w + 30), -10), new Vector2(w, h));
                 // Behind the card: the ring, plain yellow with no outline, seen round the card's edge.
-                var ring = Node(card, "Ring", new Vector2(.5f, .5f), Vector2.zero, new Vector2(w + 26, h + 26));
-                Rounded(ring, Palette.Accent, 26 + 13);
+                // 7 px of yellow round the card at rest (13 px tried first: too heavy, 2026-12-01).
+                var ring = Node(card, "Ring", new Vector2(.5f, .5f), Vector2.zero, new Vector2(w + 14, h + 14));
+                Rounded(ring, Palette.Accent, 26 + 7);
                 var frame = Box(card, "Frame", new Vector2(w + 10, h + 10), Vector2.zero, Milk, 5, 26 + 5, out var face);
                 var label = Text(face, "Mode", modes[i], 40, Plum, plain, TextAlignmentOptions.Center);
                 Stretch(label.rectTransform, 0, 4);
