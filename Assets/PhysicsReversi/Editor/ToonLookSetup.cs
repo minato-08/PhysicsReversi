@@ -123,9 +123,10 @@ namespace PhysicsReversi.Editor
         // A lower bloom threshold and split toning were tried on 2026-11-25: the cream table
         // glowed and the black stones turned purple, so both were dropped.
         public const float PostExposure = .3f, VignetteIntensity = .18f, Saturation = 20f;
-        // Warmer white balance (2026-12-01, the miniature look): a little less blue, as with the haze, so the
-        // picture holds no sign of a thick layer of air.
-        public const float Temperature = 8f;
+        // A little less blue (2026-12-01, the miniature look), as with the haze, so the picture holds no sign of
+        // a thick layer of air. Only blue is taken out: a warmer white balance also added red (the user picked
+        // this from the two, compared on the same frame).
+        public static readonly Color ColorFilter = new Color(1f, 1f, .95f);
 
         public static void RemoveHaze()
         {
@@ -163,7 +164,8 @@ namespace PhysicsReversi.Editor
             // Saturation 14 -> 20 on 2026-12-01 with the miniature look: painted models read as small.
             var adjust = Get<ColorAdjustments>(profile); adjust.saturation.Override(Saturation); adjust.contrast.Override(12f);
             adjust.postExposure.Override(PostExposure);
-            var balance = Get<WhiteBalance>(profile); balance.temperature.Override(Temperature);
+            adjust.colorFilter.Override(ColorFilter);
+            if (profile.TryGet(out WhiteBalance balance)) { profile.Remove<WhiteBalance>(); Object.DestroyImmediate(balance, true); }
             if (profile.TryGet(out SplitToning split)) { profile.Remove<SplitToning>(); Object.DestroyImmediate(split, true); }
             // Off since 2026-12-01: the miniature look (MiniatureLens and MiniatureBlurFeature) blurs the far
             // room too, along with the near side and the floor under the table. Values kept for going back.
